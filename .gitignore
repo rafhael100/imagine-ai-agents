@@ -5,6 +5,10 @@
 /node_modules/
 /storage/*.key
 *.log
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 .DS_Store
 .idea/
 .vscode/

@@ -173,8 +173,8 @@ $mut=$response; $mut['output'][0]['content'][0]['text']='{"schemaVersion":"sites
 $deny(static fn()=>Boundary::accept($taskJson,$json($mut),$model),
     'reject ambiguous duplicate-key JSON');
 $mut=$response; $mut['output'][0]['content'][0]['text']=' '.$json($copy);
-$deny(static fn()=>Boundary::accept($taskJson,$json($mut),$model),
-    'reject noncanonical JSON text');
+$ok(Boundary::accept($taskJson,$json($mut),$model)['acceptedCopyJson'] === $json($copy),
+    'accept JSON whitespace and normalize after validation');
 $mut=$response; $mut['output'][0]['content'][0]['text']=str_repeat('x',4097);
 $deny(static fn()=>Boundary::accept($taskJson,$json($mut),$model),
     'reject oversized model output');
@@ -182,6 +182,101 @@ $mut=$response; $mut['output'][0]['content'][0]['text']=$json($copy);
 $mut['output'][0]['content'][]=['type'=>'output_text','text'=>$json($copy)];
 $deny(static fn()=>Boundary::accept($taskJson,$json($mut),$model),
     'reject multi-part model copy');
+
+// Real API wire shapes: formatting, empty logprobs, auxiliary reasoning and
+// usage detail subsets must not turn a valid completed answer into a failure.
+$mut=$response;
+$mut['object']='response'; $mut['tools']=[];
+$mut['output'][0]['id']='msg_'.str_repeat('e',24);
+$mut['output'][0]['phase']='final_answer';
+$mut['output'][0]['content'][0]['logprobs']=[];
+$mut['output'][0]['content'][0]['text']=json_encode(
+    array_reverse($copy,true), JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT,
+);
+$mut['usage']['input_tokens_details']=['cached_tokens'=>32,'cache_write_tokens'=>0];
+$mut['usage']['output_tokens_details']=['reasoning_tokens'=>40];
+$reasoning=[
+    'id'=>'rs_'.str_repeat('f',24), 'type'=>'reasoning', 'summary'=>[],
+    'encrypted_content'=>'opaque-fixture-only',
+];
+array_unshift($mut['output'],$reasoning);
+$formatted=Boundary::accept($taskJson,json_encode($mut,JSON_THROW_ON_ERROR|JSON_PRETTY_PRINT),$model);
+$ok($formatted['acceptedCopyJson'] === $json($copy) &&
+    $formatted['acceptedCopySha256'] === hash('sha256',$json($copy)),
+    'canonical copy after escaped Unicode, whitespace and reordered object keys');
+$ok($formatted['inputTokens'] === 112 && $formatted['outputTokens'] === 84 &&
+    !str_contains($json($formatted),'opaque-fixture-only'),
+    'reasoning discarded and token subsets never added twice');
+$mut['output'][0]['summary']=[['type'=>'summary_text','text'=>'Auxiliary fixture.']];
+$mut['output'][0]['content']=[['type'=>'reasoning_text','text'=>'Opaque test data only.']];
+$mut['output'][0]['status']='completed';
+$mut['output'][]=$reasoning;
+$ok(Boundary::accept($taskJson,$json($mut),$model)['acceptedCopyJson']===$json($copy),
+    'bounded multiple reasoning items remain auxiliary to one answer');
+$edge=$response; $edge['usage']=['input_tokens'=>112,'output_tokens'=>700,'total_tokens'=>812];
+$ok(Boundary::accept($taskJson,$json($edge),$model)['outputTokens']===700,
+    'accept exact 700 token request ceiling');
+$escapedCopy=$copy; $escapedCopy['headline']='Demonstração de "bicicleta" / exemplo \\ revisão';
+$edge=$response; $edge['output'][0]['content'][0]['text']=json_encode($escapedCopy,JSON_THROW_ON_ERROR);
+$ok(Boundary::accept($taskJson,$json($edge),$model)['acceptedCopyJson']===$json($escapedCopy),
+    'JSON scanner handles escaped quote, slash, backslash and Unicode correctly');
+
+foreach (['incomplete','in_progress','queued','failed','cancelled'] as $status) {
+    $edge=$response; $edge['status']=$status;
+    $deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject '.$status);
+}
+$edge=$response; unset($edge['output'][0]['status']);
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'require completed message status');
+$edge=$response; $edge['output'][0]['status']='incomplete';
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject incomplete message');
+$edge=$response; $edge['output'][0]['phase']='commentary';
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject intermediate commentary');
+$edge=$response; $edge['output'][0]['content'][0]['logprobs']=[['token'=>'x']];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject unexpected logprobs data');
+$edge=$response; $edge['output'][]=['type'=>'function_call','name'=>'publish'];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject tool output alongside copy');
+$edge=$response; $edge['tools']=[['type'=>'web_search']];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject response from tools-enabled request');
+$edge=$response; $edge['output'][0]['tool_calls']=[];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject undeclared message fields');
+$edge=$response; $edge['output']=[$reasoning];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reasoning alone is not an answer');
+$edge=$response; $edge['output'][]=$reasoning; $edge['output'][1]['status']='in_progress';
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject incomplete reasoning item');
+$edge=$response; $edge['output'][]=$reasoning; $edge['output'][1]['summary']=[['type'=>'function_call','text'=>'publish']];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reasoning summary cannot carry a tool item');
+$edge=$response; $edge['output'][]=$reasoning; $edge['output'][1]['command']='publish';
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject unknown reasoning fields');
+$edge=$response; $edge['output']=array_merge([$response['output'][0]],array_fill(0,5,$reasoning));
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'bound reasoning item count');
+$edge=$response; $edge['usage']=['input_tokens'=>112,'output_tokens'=>701,'total_tokens'=>813];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject usage beyond request output ceiling');
+$edge=$response; $edge['usage']['output_tokens_details']=['reasoning_tokens'=>85];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reasoning subset cannot exceed total output');
+$edge=$response; $edge['usage']['input_tokens_details']=['cached_tokens'=>'32'];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject noninteger cached tokens');
+$edge=$response; $edge['incomplete_details']=['reason'=>'max_output_tokens'];
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject conflicting incomplete details');
+$edge=$response; $spaceCopy=$copy; $spaceCopy['headline']='   ';
+$edge['output'][0]['content'][0]['text']=$json($spaceCopy);
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject blank visible copy');
+
+// json_decode alone keeps the last value; detect even escaped duplicate keys
+// in otherwise valid objects at every nesting level, before normalization.
+$duplicateEnvelope=substr($json($response),0,-1).',"status":"completed"}';
+$deny(static fn()=>Boundary::accept($taskJson,$duplicateEnvelope,$model),'reject top-level duplicate status');
+$duplicateEnvelope=str_replace('"output_tokens":84','"output_tokens":10,"output_tokens":84',$json($response));
+$deny(static fn()=>Boundary::accept($taskJson,$duplicateEnvelope,$model),'reject nested duplicate usage');
+$duplicateEnvelope=str_replace('"status":"completed"','"st\\u0061tus":"failed","status":"completed"',$json($response));
+$deny(static fn()=>Boundary::accept($taskJson,$duplicateEnvelope,$model),'reject escaped duplicate keys');
+$edge=$response;
+$edge['output'][0]['content'][0]['text']=substr($json($copy),0,-1).',"headl\\u0069ne":"segunda versão"}';
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),'reject full valid copy with escaped duplicate headline');
+$duplicateEnvelope=substr($json($response),0,-1).',"metadata":{"deep":[{"x":1,"x":2}]}}';
+$deny(static fn()=>Boundary::accept($taskJson,$duplicateEnvelope,$model),'reject duplicate inside ignored nested metadata');
+$edge=$response; $edge['metadata']=['separate'=>[['x'=>1],['x'=>2]],'empty'=>(object)[]];
+$ok(Boundary::accept($taskJson,$json($edge),$model)['acceptedCopyJson']===$json($copy),
+    'same key in distinct objects is not a duplicate');
 
 echo 'ONEPAGE RESPONSES STRUCTURED PASS: '.$checks.
     ' offline assertions; RECORDED FIXTURE ONLY; NO API CALL; NO-GO.'."\n";
