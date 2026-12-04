@@ -2,6 +2,8 @@
 
 03/12/2026. Continuação da PR #490 (`8d9e78b2d359ba4e1f8cc74bf4328734dda507df`).
 
+Atualização posterior à PR #491: o contrato foi alinhado ao consumidor Sites R44. Botão de até 80 caracteres; `http://`, `https://`, `javascript:` e `data:` recusados na copy; orçamento de 4.096 bytes também conferido com o escaping do Sites. O replay verifica novamente esse contrato. Um resultado histórico incompatível é recusado sem novo envio ao provedor.
+
 ## Resultado e limite desta entrega
 
 O código agora contém transporte HTTP de produção para a Responses API e um executável separado que registra uma tentativa antes de enviá-la. Esta entrega foi verificada somente com entradas fictícias, banco SQLite real e respostas simuladas. O transporte não foi acionado contra a OpenAI, nenhuma credencial real foi consultada e não houve implantação.
@@ -74,7 +76,7 @@ php tests/onepage-responses-http-transport-offline.php
 php tests/onepage-responses-process-worker-offline.php
 ```
 
-Verificação local PHP 8.4.27: **20 + 69 + 35 + 46 = 170 verificações**. Cobrem compatibilidade do mock, respostas da API, limites do transporte, gravação anterior à chamada, duas conexões sobrepostas, replay após reabrir o banco, conflitos de revisão/modelo, interrupção, timeout, recibo corrompido e preflight de configuração. Os testes de transporte substituem funções cURL no processo; não provam comunicação TLS com a OpenAI. Os testes do executável nunca entregam tarefa válida ao transporte real. O workflow da PR verifica PHP 8.3 e 8.4 sem segredos.
+Verificação local PHP 8.4.27: **20 + 78 + 35 + 54 = 187 verificações**. Cobrem compatibilidade do mock, respostas da API, limites do transporte, gravação anterior à chamada, duas conexões sobrepostas, replay após reabrir o banco, conflitos de revisão/modelo, interrupção, timeout, recibo corrompido e preflight de configuração. Os testes de transporte substituem funções cURL no processo; não provam comunicação TLS com a OpenAI. Os testes do executável nunca entregam tarefa válida ao transporte real. O workflow da PR verifica PHP 8.3 e 8.4 sem segredos.
 
 ## Referências técnicas
 

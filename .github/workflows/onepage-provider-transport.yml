@@ -4,6 +4,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - 'test/aia-onepage-responses-structured-boundary-2026-11-20-r02'
+      - 'feat/aia-onepage-provider-transport-2026-12-03'
     paths:
       - 'src/Integration/Onepage*.php'
       - 'tools/onepage_*worker.php'

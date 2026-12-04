@@ -1,5 +1,9 @@
 # STATUS-ATUAL — Imagine AI Agents
 
+## Compatibilidade com o consumidor Sites — 03/12/2026
+
+Continuação da PR #491 (`59f8d2f53fa2d8d5a694ffc0eef06667e768f1c5`): alinhado o contrato de copy ao `SiteBrief`/`StructuredCopyCandidate` do Sites R44 (`985cae7d48e3b59c3c835fd1ad93b02357de7731`). Botão limitado a 80 caracteres; esquemas de URL recusados; orçamento de bytes também considera a serialização usada pelo Sites. Recibos históricos são revalidados em replay, sem autorizar nova chamada. Verificação local: boundary 78 e worker persistente 54 aprovadas; os contratos de tarefa e requisição permanecem iguais.
+
 ## Continuidade implementada nesta branch — 03/12/2026
 
 Base: PR #490, commit `8d9e78b2d359ba4e1f8cc74bf4328734dda507df`. Desenvolvimento continuado a pedido do responsável, em branch separada.

@@ -124,6 +124,38 @@ try {
             'cached '.$field.' remains bound even if storage checksum was recalculated');
     }
 
+    foreach ([['callToAction', str_repeat('a', 81)], ['headline', 'Veja https://example.test']] as [$field, $value]) {
+        $legacyReceipt=$receipt; $legacyReceipt['copy'][$field]=$value;
+        $legacyReceipt['copySha256']=hash('sha256',$encode($legacyReceipt['copy']));
+        $legacyJson=$encode($legacyReceipt);
+        $update=$db->prepare('UPDATE onepage_provider_runs SET receipt_json=?, receipt_sha256=?');
+        $update->execute([$legacyJson,hash('sha256',$legacyJson)]);
+        $deny(static fn() => $restored->execute($taskJson,$model,$noSend), Worker::DENIED,
+            'historical copy outside current Sites contract is rejected without re-execution');
+    }
+
+    $warnings=[];
+    set_error_handler(static function (int $severity, string $message) use (&$warnings): bool {
+        $warnings[]=$message;
+        return true;
+    });
+    try {
+        foreach (['name','missing-request-id','missing-tokens','extra-receipt','extra-provider'] as $case) {
+            $inconsistent=$receipt;
+            if ($case==='name') $inconsistent['provider']['name']='unexpected-provider';
+            if ($case==='missing-request-id') unset($inconsistent['provider']['requestId']);
+            if ($case==='missing-tokens') unset($inconsistent['provider']['inputTokens']);
+            if ($case==='extra-receipt') $inconsistent['canPublish']=true;
+            if ($case==='extra-provider') $inconsistent['provider']['unexpected']='value';
+            $invalidJson=$encode($inconsistent);
+            $update=$db->prepare('UPDATE onepage_provider_runs SET receipt_json=?, receipt_sha256=?');
+            $update->execute([$invalidJson,hash('sha256',$invalidJson)]);
+            $deny(static fn() => $restored->execute($taskJson,$model,$noSend), Worker::DENIED,
+                'cached receipt shape remains compatible with strict consumer: '.$case);
+        }
+    } finally { restore_error_handler(); }
+    $ok($warnings===[], 'incomplete stored provider data emits no PHP diagnostics');
+
     // Independent connections overlap while the first request is in flight.
     $first = new Worker($connect('concurrent'));
     $second = new Worker($connect('concurrent'));
