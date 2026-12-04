@@ -162,14 +162,20 @@ final class OnepageResponsesStructuredBoundary
             }
             self::safeText($copy->headline, 180);
             self::safeText($copy->description, 480);
-            self::safeText($copy->callToAction, 96);
+            // Match the established Sites SiteBrief button limit before
+            // persisting a result the renderer would be unable to consume.
+            self::safeText($copy->callToAction, 80);
             foreach ($copy->benefits as $benefit) self::safeText($benefit, 150);
             // API JSON is a data format, not a byte serialization contract.
             // Normalize only after duplicate-key and business validation.
             $canonical = [];
             foreach ($copyKeys as $key) $canonical[$key] = $copy->$key;
             $acceptedCopy = self::encode($canonical);
-            if (strlen($acceptedCopy) > self::MAX_COPY) throw new RuntimeException();
+            // Sites checks its encoded copy budget with slash escaping on.
+            // Keep receipt bytes canonical while enforcing that same budget.
+            if (strlen($acceptedCopy) > self::MAX_COPY ||
+                strlen(json_encode($canonical, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE))
+                    > self::MAX_COPY) throw new RuntimeException();
 
             if (!isset($provider->usage) || !$provider->usage instanceof stdClass ||
                 !isset($provider->usage->input_tokens, $provider->usage->output_tokens,
@@ -263,8 +269,10 @@ final class OnepageResponsesStructuredBoundary
     private static function safeText(mixed $value, int $limit): void
     {
         if (!is_string($value) || trim($value) === '' ||
+            preg_match('/\A\p{White_Space}*\z/u', $value) !== 0 ||
             mb_strlen($value, 'UTF-8') > $limit ||
-            preg_match('/[\x{0000}-\x{001F}\x{007F}-\x{009F}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}<>]/u', $value) !== 0) {
+            preg_match('/[\x{0000}-\x{001F}\x{007F}-\x{009F}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}<>]/u', $value) !== 0 ||
+            preg_match('~(?:https?://|javascript:|data:)~i', $value) !== 0) {
             throw new RuntimeException();
         }
     }

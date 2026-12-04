@@ -278,5 +278,35 @@ $edge=$response; $edge['metadata']=['separate'=>[['x'=>1],['x'=>2]],'empty'=>(ob
 $ok(Boundary::accept($taskJson,$json($edge),$model)['acceptedCopyJson']===$json($copy),
     'same key in distinct objects is not a duplicate');
 
+// The persisted response must also fit the existing Sites copy contract.
+$edge=$response; $blankCopy=$copy; $blankCopy['headline']="\u{00A0}";
+$edge['output'][0]['content'][0]['text']=$json($blankCopy);
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),
+    'Unicode-only whitespace rejected before Sites consumption');
+$edge=$response; $buttonCopy=$copy; $buttonCopy['callToAction']=str_repeat('á',80);
+$edge['output'][0]['content'][0]['text']=$json($buttonCopy);
+$ok(Boundary::accept($taskJson,$json($edge),$model)['acceptedCopyJson']===$json($buttonCopy),
+    'Sites exact 80-character CTA accepted with multibyte text');
+$buttonCopy['callToAction'].='a'; $edge['output'][0]['content'][0]['text']=$json($buttonCopy);
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),
+    '81-character CTA refused before a renderer-incompatible result is persisted');
+foreach (['http://example.test','HTTPS://example.test','javascript:alert(1)','data:text/plain,demo'] as $url) {
+    $edge=$response; $unsafe=$copy; $unsafe['benefits'][0]=$url;
+    $edge['output'][0]['content'][0]['text']=$json($unsafe);
+    $deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),
+        'Sites prohibited scheme refused in copy: '.$url);
+}
+$budgetCopy=$copy;
+$budgetCopy['headline']=str_repeat('/',180);
+$budgetCopy['description']=str_repeat('😀',480);
+$budgetCopy['callToAction']=str_repeat('/',80);
+$budgetCopy['benefits']=[str_repeat('😀',145),str_repeat('😀',145),str_repeat('😀',145),'a'];
+$ok(strlen($json($budgetCopy))<=4096 &&
+    strlen(json_encode($budgetCopy,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE))>4096,
+    'fixture isolates the Sites slash-escaped byte budget');
+$edge=$response; $edge['output'][0]['content'][0]['text']=$json($budgetCopy);
+$deny(static fn()=>Boundary::accept($taskJson,$json($edge),$model),
+    'copy fits provider bytes but exceeds Sites encoded budget');
+
 echo 'ONEPAGE RESPONSES STRUCTURED PASS: '.$checks.
     ' offline assertions; RECORDED FIXTURE ONLY; NO API CALL; NO-GO.'."\n";
