@@ -1,0 +1,46 @@
+name: AI Agents OnePage read-only result recovery
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - 'fix/onepage-sites-copy-compatibility-2026-12-03'
+    paths:
+      - 'src/Integration/Onepage*.php'
+      - 'tools/onepage_responses_read_result.php'
+      - 'tests/onepage-responses-attempt-reader-offline.php'
+      - 'tests/onepage-responses-process-worker-offline.php'
+      - '.github/workflows/onepage-result-recovery.yml'
+permissions:
+  contents: read
+concurrency:
+  group: aia-onepage-result-recovery-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  read-only-recovery:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, curl, pdo_sqlite
+          coverage: none
+      - name: Verify read-only recovery and shared receipt validation
+        run: |
+          set -euo pipefail
+          for path in src/Integration/Onepage*.php; do
+            php -l "$path"
+          done
+          php -l tools/onepage_responses_read_result.php
+          php -l tests/onepage-responses-attempt-reader-offline.php
+          php tests/onepage-responses-process-worker-offline.php
+          php tests/onepage-responses-attempt-reader-offline.php

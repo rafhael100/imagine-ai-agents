@@ -8,7 +8,7 @@ Atualização posterior à PR #491: o contrato foi alinhado ao consumidor Sites 
 
 O código agora contém transporte HTTP de produção para a Responses API e um executável separado que registra uma tentativa antes de enviá-la. Esta entrega foi verificada somente com entradas fictícias, banco SQLite real e respostas simuladas. O transporte não foi acionado contra a OpenAI, nenhuma credencial real foi consultada e não houve implantação.
 
-A entrada permanece o contrato fechado `sites.onepage-agent-task.v1`, com os mesmos três hints fictícios e `agentVersion=imagine.onepage-agent.mock.v1`. Não aceita briefings arbitrários de clientes. O novo retorno é `sites.onepage-provider-response.v1`, identificado por `workerVersion=imagine.onepage-responses-worker.v1`; ele não se faz passar pelo retorno mock antigo. A integração do consumidor Sites e a fonte de autorização do Portal ainda precisam adotar esse contrato explicitamente.
+A entrada permanece o contrato fechado `sites.onepage-agent-task.v1`, com os mesmos três hints fictícios e `agentVersion=imagine.onepage-agent.mock.v1`. Não aceita briefings arbitrários de clientes. O novo retorno é `sites.onepage-provider-response.v1`, identificado por `workerVersion=imagine.onepage-responses-worker.v1`; ele não se faz passar pelo retorno mock antigo. O consumidor Sites foi entregue nas PRs [#649](https://github.com/rafhael100/imagine-sites/pull/649) e [#650](https://github.com/rafhael100/imagine-sites/pull/650). A fonte editorial operacional do Portal e um contrato apropriado para conteúdo de clientes continuam pendentes.
 
 ## Componentes
 
@@ -38,7 +38,7 @@ A identidade é a combinação de `taskRef`, digest dos bytes da tarefa, modelo 
 
 **Escopo da deduplicação:** mesma `taskRef`, mesmo banco persistente, no mesmo serviço. O consumidor deve conservar a referência em reenvios. Outro banco, restauração que apague claims ou nova referência pode representar outra execução. SQLite deve ficar em disco local persistente, fora de diretórios temporários compartilhados; este incremento não implementa coordenação entre vários bancos/hosts nem orçamento agregado.
 
-`X-Client-Request-Id` e `x-request-id` servem para rastrear a tentativa. Não são uma garantia de idempotência da API. Após timeout, preserve o banco e consulte a tentativa antes de decidir qualquer novo pedido. Esta entrega não inclui comando para apagar claims, resetar estados ou reconciliar automaticamente resultados incertos.
+`X-Client-Request-Id` e `x-request-id` servem para rastrear a tentativa. Não são uma garantia de idempotência da API. Após timeout, preserve o banco e consulte a tentativa antes de decidir qualquer novo pedido. O [leitor separado](AIA-ONEPAGE-RESULT-RECOVERY.md) permite consultar o estado e recuperar um recibo concluído sem chave ou nova chamada. Não há comando para apagar claims, resetar estados ou reconciliar automaticamente resultados incertos.
 
 ## Configuração do serviço
 

@@ -1,5 +1,11 @@
 # STATUS-ATUAL — Imagine AI Agents
 
+## Consulta e recuperação somente leitura — 04/12/2026
+
+Continuação da #492 (`b0e821fbe49d259a507908d3371c2ce8b426a15e`): leitor e CLI separados para consultar uma tentativa ou recuperar os bytes exatos do recibo concluído. A consulta usa o ledger existente em modo somente leitura, com tarefa/modelo/hashes vinculados e a mesma validação de recibo do replay. Não precisa da chave do provedor, não cria schema/claim e não repete tentativas. Estados iniciado/incerto permanecem pendentes de reconciliação; ausência não é autorização para chamar a API. [Interface e limites](docs/AIA-ONEPAGE-RESULT-RECOVERY.md).
+
+Verificação local PHP 8.4.27: **69 condições do leitor e 54 da regressão do worker aprovadas**, incluindo arquivo somente leitura, cinco subprocessos do CLI sem chave, recibo exato e resultado confirmado no WAL sem checkpoint. CI específica PHP 8.3/8.4 cobre esse recorte; resultados da HEAD serão registrados na PR. Acesso autenticado à VPS não está disponível neste executor; fonte editorial oficial e contrato de entrada de clientes permanecem dependências separadas. Nenhuma chamada API, credencial real, alteração do Portal, merge ou implantação nesta candidata.
+
 ## Compatibilidade com o consumidor Sites — 03/12/2026
 
 Continuação da PR #491 (`59f8d2f53fa2d8d5a694ffc0eef06667e768f1c5`): alinhado o contrato de copy ao `SiteBrief`/`StructuredCopyCandidate` do Sites R44 (`985cae7d48e3b59c3c835fd1ad93b02357de7731`). Botão limitado a 80 caracteres; esquemas de URL recusados; orçamento de bytes também considera a serialização usada pelo Sites. Recibos históricos são revalidados em replay, sem autorizar nova chamada. Verificação local: boundary 78 e worker persistente 54 aprovadas; os contratos de tarefa e requisição permanecem iguais.
