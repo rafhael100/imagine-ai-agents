@@ -1,8 +1,12 @@
 # Imagine AI Agents
 
-**Status:** projeto criado no GitHub; fundação documental inicial (05/11/2026).  
-**Repositório:** `rafhael100/imagine-ai-agents` (privado).  
-**Execução:** sem código de produto, sem infraestrutura provisionada e sem deploy.
+**Status desta branch (03/12/2026):** continuação do worker OnePage das candidatas #489/#490, com transporte Responses, validação compatível e registro persistente de tentativa.
+
+**Repositório:** `rafhael100/imagine-ai-agents`.
+
+**Execução comprovada nesta entrega:** testes locais com dados fictícios, SQLite real e transporte simulado. O executável de provedor está desabilitado por padrão; não houve chamada OpenAI nem instalação nesta entrega.
+
+O [guia do worker de provedor](docs/AIA-ONEPAGE-PROVIDER-TRANSPORT.md) descreve configuração, estados, limites e o recibo separado. O protocolo mock anterior permanece compatível. O restante deste README preserva a arquitetura e as decisões históricas do projeto.
 
 ## Propósito
 

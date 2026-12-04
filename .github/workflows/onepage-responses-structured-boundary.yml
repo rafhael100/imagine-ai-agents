@@ -5,6 +5,7 @@ on:
     branches:
       - 'test/aia-onepage-copy-process-synthetic-2026-11-20-r01'
     paths:
+      - 'src/Integration/OnepageJson.php'
       - 'src/Integration/OnepageResponsesStructuredBoundary.php'
       - 'tests/onepage-responses-structured-boundary-offline.php'
       - '.github/workflows/onepage-responses-structured-boundary.yml'
@@ -38,6 +39,7 @@ jobs:
       - name: Lint and run new candidate tests, no network/secrets
         run: |
           set -euo pipefail
+          php -l src/Integration/OnepageJson.php
           php -l src/Integration/OnepageResponsesStructuredBoundary.php
           php -l tests/onepage-responses-structured-boundary-offline.php
           php tests/onepage-responses-structured-boundary-offline.php | tee "$RUNNER_TEMP/onepage-responses.log"

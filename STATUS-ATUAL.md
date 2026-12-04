@@ -1,5 +1,22 @@
 # STATUS-ATUAL — Imagine AI Agents
 
+## Continuidade implementada nesta branch — 03/12/2026
+
+Base: PR #490, commit `8d9e78b2d359ba4e1f8cc74bf4328734dda507df`. Desenvolvimento continuado a pedido do responsável, em branch separada.
+
+- Transporte HTTPS Responses implementado: destino fixo, uma tentativa, TLS validado, limites de tempo e tamanho, erros sanitizados.
+- Worker separado com SQLite persistente: reserva anterior à chamada, replay de resultado concluído e reconciliação obrigatória após tentativa incerta; sem reenvio automático.
+- Resposta vinculada à tarefa/revisão do briefing e ao corpo enviado, com referência do provedor, uso de tokens e digest da cópia.
+- Validador corrigido para JSON formatado, `logprobs: []` e itens de raciocínio auxiliares, mantendo recusa de duplicatas, ferramentas, HTML e saídas incompletas.
+- Verificação local em PHP 8.4.27: 170 verificações nos quatro scripts, com SQLite real e transporte simulado. CI PHP 8.3/8.4 configurada na própria alteração; o resultado remoto será registrado na PR.
+- Limite atual: entrada continua sendo a tarefa fictícia das candidatas anteriores. Nenhuma chamada real, credencial de produção, ligação operacional ao Portal, prévia de cliente ou implantação foi comprovada nesta entrega.
+
+Próximo passo operacional: usar identidade, modelo e orçamento específicos do serviço em ambiente privado autorizado; depois ligar a fonte aprovada do briefing e o consumidor Sites ao novo recibo. Isso requer preservar a mesma `taskRef` e o mesmo banco em reenvios. O guia [AIA-ONEPAGE-PROVIDER-TRANSPORT.md](docs/AIA-ONEPAGE-PROVIDER-TRANSPORT.md) registra os detalhes.
+
+## Registro histórico documental — 06/11/2026
+
+As restrições e descrições abaixo registram aquele marco; não representam a ausência do código desenvolvido nas candidatas posteriores.
+
 **Data de referência:** 2026-11-06  
 **Fase:** AIA-01 aprovado funcionalmente (D01–D08); detalhamento técnico e implementação ainda bloqueados. AIA-02 aprovado funcionalmente (D01–D10); AIA-03 aprovado funcionalmente (D01–D10); AIA-04 aprovado funcionalmente (D01–D10); AIA-05 aprovado funcionalmente (D01–D10); AIA-06 aprovado funcionalmente (D01–D10). AIA-07 aprovado funcionalmente (D01–D10); AIA-08 aprovado funcionalmente (D01–D10); AIA-09 aprovado funcionalmente (D01–D10); AIA-10 aprovado funcionalmente (D01–D10); AIA-11 aprovado funcionalmente (D01–D10); AIA-12 aprovado funcionalmente (D01–D10); os doze módulos possuem diretrizes funcionais aprovadas. A revisão transversal AIA-R01 está aprovada documentalmente (R01-D01–D08); os 11 gates técnicos continuam abertos. R02/S01 aprovado documentalmente (D01–D10); R02/S02 aprovado documentalmente (D01–D10); R02/S03 aprovado documentalmente (D01–D10); R02/S04 aprovado documentalmente (D01–D10); R02/S05 aprovado documentalmente (D01–D10); os cinco recortes S01–S05 foram ratificados documentalmente. AIA-R02/R01 aprovado documentalmente (D01–D08); R02/R02 aprovado documentalmente (D01–D10); R02/R03 aprovado documentalmente (D01–D10); R02/R04 aprovado documentalmente (D01–D10); R02/R05 aprovado documentalmente (D01–D10); todos os critérios de testes permanecem não executados. R02/R06 aprovado documentalmente (D01–D08), concluindo a síntese documental de segurança do R02; R03/S01 aprovado documentalmente (D01–D10); R03/S02 aprovado documentalmente (D01–D10); R03/S03 aprovado documentalmente (D01–D10); R03/S04 aprovado documentalmente (D01–D10); R03/S05 aprovado documentalmente (D01–D10). R03/R01 aprovado documentalmente (D01–D08); R04/S01 aprovado documentalmente (D01–D10); R04/S02 aprovado documentalmente (D01–D10); R03/R02 aprovado documentalmente (D01–D10), sem escolha de stack nem autorização de código; AIA-FT01 aprovado documentalmente (FT01-D01–D10); FT01-F1-01 EXPRESSAMENTE AUTORIZADO em 2026-11-06 para PHP mockado e testes unitários locais sintéticos em branches isoladas; execução/resultado pendente de verificação. Fast-track permanece apenas como critérios, sem código ou homologação de contratos. Sem código, testes, deploy, contratações ou fechamento de gates. Sem credenciais, redes, testes ou programação. Não há escolha de banco/fila, infraestrutura, testes ou programação. Todos R01-G01 a G11 permanecem abertos. Implementação permanece bloqueada.  
 **GitHub:** `rafhael100/imagine-ai-agents`, branch padrão `main`.
