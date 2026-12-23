@@ -1,5 +1,20 @@
 # STATUS-ATUAL — Imagine AI Agents
 
+## Atualização documental — 23/12/2026
+
+O titular autorizou registrar no GitHub as definições do Imagine Social e do operador de voz, já documentadas nesta data.
+
+- [Especificação do Operador de Voz](docs/operador-de-voz/Imagine-Operador-de-Voz-Especificacao-Work-v1.0.md): atendimento por voz do Faísca para a Imagine e oferta configurável para empresas clientes.
+- [Índice do módulo](docs/operador-de-voz/README.md): escopo, integração com o ecossistema e pendências.
+- [Guia mestre e decisões consolidadas](https://github.com/rafhael100/imagine-comercial/blob/main/docs/work/Imagine-Work-Guia-Mestre-v1.0.md).
+- Operação rotineira pelos agentes e interação pelos sistemas, sem reuniões humanas obrigatórias.
+- Valores, franquias, excedentes e simultaneidade comercial da voz continuam sem definição.
+- A elegibilidade do número e o fluxo de áudio e ações precisam ser verificados no ambiente de implementação.
+
+Este registro não declara implementação, testes reais, homologação, migração ou ativação comercial. Os registros abaixo são preservados como histórico e não foram revalidados nesta publicação documental.
+
+## Histórico registrado em 06/11/2026
+
 **Data de referência:** 2026-11-06  
 **Fase:** AIA-01 aprovado funcionalmente (D01–D08); detalhamento técnico e implementação ainda bloqueados. AIA-02 aprovado funcionalmente (D01–D10); AIA-03 aprovado funcionalmente (D01–D10); AIA-04 aprovado funcionalmente (D01–D10); AIA-05 aprovado funcionalmente (D01–D10); AIA-06 aprovado funcionalmente (D01–D10). AIA-07 aprovado funcionalmente (D01–D10); AIA-08 aprovado funcionalmente (D01–D10); AIA-09 aprovado funcionalmente (D01–D10); AIA-10 aprovado funcionalmente (D01–D10); AIA-11 aprovado funcionalmente (D01–D10); AIA-12 aprovado funcionalmente (D01–D10); os doze módulos possuem diretrizes funcionais aprovadas. A revisão transversal AIA-R01 está aprovada documentalmente (R01-D01–D08); os 11 gates técnicos continuam abertos. R02/S01 aprovado documentalmente (D01–D10); R02/S02 aprovado documentalmente (D01–D10); R02/S03 aprovado documentalmente (D01–D10); R02/S04 aprovado documentalmente (D01–D10); R02/S05 aprovado documentalmente (D01–D10); os cinco recortes S01–S05 foram ratificados documentalmente. AIA-R02/R01 aprovado documentalmente (D01–D08); R02/R02 aprovado documentalmente (D01–D10); R02/R03 aprovado documentalmente (D01–D10); R02/R04 aprovado documentalmente (D01–D10); R02/R05 aprovado documentalmente (D01–D10); todos os critérios de testes permanecem não executados. R02/R06 aprovado documentalmente (D01–D08), concluindo a síntese documental de segurança do R02; R03/S01 aprovado documentalmente (D01–D10); R03/S02 aprovado documentalmente (D01–D10); R03/S03 aprovado documentalmente (D01–D10); R03/S04 aprovado documentalmente (D01–D10); R03/S05 aprovado documentalmente (D01–D10). R03/R01 aprovado documentalmente (D01–D08); R04/S01 aprovado documentalmente (D01–D10); R04/S02 aprovado documentalmente (D01–D10); R03/R02 aprovado documentalmente (D01–D10), sem escolha de stack nem autorização de código; AIA-FT01 aprovado documentalmente (FT01-D01–D10); FT01-F1-01 EXPRESSAMENTE AUTORIZADO em 2026-11-06 para PHP mockado e testes unitários locais sintéticos em branches isoladas; execução/resultado pendente de verificação. Fast-track permanece apenas como critérios, sem código ou homologação de contratos. Sem código, testes, deploy, contratações ou fechamento de gates. Sem credenciais, redes, testes ou programação. Não há escolha de banco/fila, infraestrutura, testes ou programação. Todos R01-G01 a G11 permanecem abertos. Implementação permanece bloqueada.  
 **GitHub:** `rafhael100/imagine-ai-agents`, branch padrão `main`.

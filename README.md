@@ -1,7 +1,7 @@
 # Imagine AI Agents
 
 **Status:** projeto criado no GitHub; fundação documental inicial (05/11/2026).  
-**Repositório:** `rafhael100/imagine-ai-agents` (privado).  
+**Repositório:** `rafhael100/imagine-ai-agents`.  
 **Execução:** sem código de produto, sem infraestrutura provisionada e sem deploy.
 
 ## Propósito
@@ -34,3 +34,11 @@ Construir a camada compartilhada de **configuração, execução supervisionada 
 Revisar/aprovar limites do serviço, contratos entre produtos, proteção de dados, estratégias de modelos/provedores, custos, licenciamento, MVP e critérios de aceite.
 
 **Regra:** a publicação documental neste repositório não autoriza programação, alterações nos demais repositórios, despesas, infraestrutura ou deploy.
+
+## Operador de Voz — documentação de 23/12/2026
+
+- [Índice e estado da especificação](docs/operador-de-voz/README.md).
+- [Imagine Operador de Voz — orientação para o Work](docs/operador-de-voz/Imagine-Operador-de-Voz-Especificacao-Work-v1.0.md).
+- [Guia mestre do Social e da voz](https://github.com/rafhael100/imagine-comercial/blob/main/docs/work/Imagine-Work-Guia-Mestre-v1.0.md).
+
+A especificação prevê atendimento do Faísca para a Imagine e operadores configuráveis para empresas contratantes, integrados ao Imagine WhatsApp e aos sistemas autorizados. Preços e franquias de voz seguem pendentes. Esta atualização é documental; os registros anteriores descrevem a situação conhecida nas datas indicadas e não substituem o diagnóstico atual do ambiente de implementação.
