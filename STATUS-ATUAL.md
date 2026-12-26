@@ -1,6 +1,12 @@
 # STATUS-ATUAL — Imagine AI Agents
 
-## 26/12/2026 · Profissionais digitais em laboratório
+## 26/12/2026 · Orçamento e revisão de respostas no piloto
+
+O titular autorizou a publicação das duas correções, a atualização exclusiva da Conta Dev e a validação de Agentes, incluindo a administração de implantações. O campo de consumo conserva o teto zero. Ao aprovar uma resposta, o motor retira da revisão somente perguntas e variantes cobertas para os agentes escolhidos. A suspensão permite abrir uma nova sugestão. A atualização preserva os dados existentes e não executa limpeza retroativa.
+
+O navegador já confirmou a retomada da sessão do titular, a memória local, o limite de teste e a confirmação única do CRM fictício na versão anterior. A fila de ajuda do piloto foi testada com dados sintéticos. A conferência autenticada da administração em `/implantacoes` e a validação da atualização na VPS têm resultados próprios. Consulte o [roteiro para instalação, verificação e reversão](dev/profissionais/ENTREGA.md). Sem publicação na produção ou uso de serviços pagos.
+
+## 26/12/2026 · Profissionais digitais em laboratório (primeira instalação)
 
 Laboratório instalado e verificado na [Conta Dev](https://agents-dev.imaginecomunica.com.br/cliente), restrito ao titular de teste. O [registro da instalação na PR #496](https://github.com/rafhael100/imagine-ai-agents/pull/496#issuecomment-8094443155) documenta o backup, a conferência de integridade e o retorno do serviço. Veja a [auditoria](dev/profissionais/AUDITORIA.md) e o [roteiro de teste e reversão](dev/profissionais/ENTREGA.md). A suíte local soma 27 testes, incluindo a confirmação única após perda de resposta, a pausa durante a aprovação e a consulta local após revogação simulada. O login externo chegou à Imagine Conta. O percurso completo com o segundo fator do titular continua em validação. Provedor, pagamento e CRM externo fictícios. Nenhum novo preço contratual, consumo pago, permissão externa ou liberação de produção.
 
