@@ -511,4 +511,9 @@ def knowledge(s,op,d,now):
         if key!=ref and r['state']=='published' and r['until']>now and set(r['agents'])&set(item['agents']):
             need(not set(item['variants'])&set(r['variants']),'Já existe resposta vigente para uma destas perguntas.')
     item.update(state='published',approved=now)
+    # Somente a fila dos agentes e das perguntas cobertas por esta versão.
+    s['suggestions'] = {
+        key: row for key, row in s['suggestions'].items()
+        if row['agent'] not in item['agents'] or norm(row['q']) not in item['variants']
+    }
     return 'Aprovada para uso local pelos agentes escolhidos.'

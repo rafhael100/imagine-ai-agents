@@ -85,7 +85,7 @@ if(!offline && (!staff26 || panel40.role==='titular')){
   const u=s.usage[s.month]||{count:0,spent:0,alerts:[],byAgent:{}};
   return cols(art(`<div class="eyebrow">${esc(s.month)} · Provedor simulado</div><h2>${usd(u.spent)} de ${usd(s.budget)}</h2><progress aria-label="Orçamento usado" max="${s.budget||1}" value="${u.spent}"></progress><p>${u.count} gerações simuladas · 0 chamadas reais</p><small>Alertas atingidos · ${esc(u.alerts.map(n=>n+'%').join(', ')||'nenhum')}</small><p>O teto pausa novas gerações simuladas. Consultas locais permanecem disponíveis.</p>`+
    (!staff26?keys(u.byAgent).map(id=>esc(s.agents[id]?.name)+' · '+usd(u.byAgent[id])).join('<br>'):''))+
-   (staff26?'':art('<h2>Controle do titular</h2>'+form('budget',field('cents','Orçamento mensal de teste (US$)',(s.budget||2500)/100,'number','min="0" step="0.01" max="10000"')+field('threshold','Primeiro alerta (%)',s.threshold,'number','min="1" max="100"'),'Atualizar teto')+
+   (staff26?'':art('<h2>Controle do titular</h2>'+form('budget',field('cents','Orçamento mensal de teste (US$)',(s.budget??0)/100,'number','min="0" step="0.01" max="10000"')+field('threshold','Primeiro alerta (%)',s.threshold,'number','min="1" max="100"'),'Atualizar teto')+
     '<h3>Conexão de teste</h3>'+badge(s.enabled?'Habilitada':'Desligada',s.enabled)+'<p>O simulador não pede chaves nem usa a OpenAI. A conta da API será separada da mensalidade.</p><div class="rowIA">'+btnI('rotate',s.enabled?'Renovar simulação':'Habilitar simulação')+(s.enabled?btnI('revoke','Revogar'):'')+'</div>')));
  }
  function results(){
