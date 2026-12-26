@@ -22,7 +22,7 @@ Em **Memória**, registre uma pergunta estável e a fonte, selecione os agentes 
 
 ## Evidências reproduzíveis
 
-- `python3 -B -m unittest -v` em dev/profissionais. Treze testes do motor e cinco do instalador. Os três testes de acesso exigem AIA_REFERENCE apontando para a referência privada de homologação em diretório de confiança, além de Playwright. Resultado completo local de 21 testes aprovados.
+- `python3 -B -m unittest -v` em dev/profissionais. Treze testes do motor e cinco do instalador. Os três testes de acesso exigem AIA_REFERENCE apontando para a referência privada de homologação em diretório de confiança, além de Playwright. Três testes suplementares em test_percurso cobrem a passagem pelas cinco profissões, a contenção do contexto por titular e a invalidação de uma proposta quando o conector é suspenso. Resultado completo local de 24 testes aprovados.
 - `node --check painel.js` e `python3 -B test_painel.py` com a mesma referência privada, Chromium e Playwright. A variável AIA_EVIDENCE aponta para um diretório vazio de evidências locais. Oito percursos aprovados em 1440, 768, 390 e 320 px. O teste do cliente realiza o ciclo até a pausa e a recarga. A verificação administrativa abre os controles. A largura e a posição do menu são verificadas após as ações.
 - O servidor de teste é interceptado pelo navegador local e despachado para a cópia privada da Conta. Isso não valida o 2FA individual, o túnel da VPS ou um pagamento.
 
