@@ -48,3 +48,30 @@
  #proIA .tabsIA button{min-width:max-content;scroll-snap-align:start;padding:9px 12px}
  #proIA .heroIA{gap:10px}
 }
+
+/* Implantação assistida apenas em Profissionais. */
+#proIA .assistIA,#proIA .shortIA{border:1px solid #e6e1d9;background:#fff;border-radius:18px;padding:clamp(15px,2vw,25px);margin-bottom:18px}
+#proIA .assistIA .colsIA{gap:24px;grid-template-columns:minmax(0,1fr) minmax(0,1.06fr)}
+#proIA .stepsIA{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));list-style:none;margin:5px 0 0;padding:0;gap:5px}
+#proIA .stepsIA li{padding:9px 0 0;border-top:4px solid #ebe9e6;font-size:13px;color:#645d54}
+#proIA .stepsIA [aria-current=step]{font-weight:700;color:#854100;border-color:#f9941d}
+#proIA .ownerIA{color:#483522}
+#proIA .decideIA{padding-left:24px;border-left:1px solid #eeece9}
+#proIA .readIA,#proIA .shortIA{border-radius:12px;padding:15px 18px;background:#fff6e9;color:#7b3c00}
+#proIA .readIA p{margin-top:6px}
+#proIA .assistIA p,#proIA .assistIA label{line-height:1.55}
+#proIA .assistIA summary{font-size:14px;color:#843f00;cursor:pointer;padding:7px 0;font-weight:650}
+#proIA .assistIA select{width:100%;max-width:100%;text-overflow:ellipsis;margin-top:4px}
+#proIA .assistIA form{margin:0}
+#proIA .assistIA .histIA ol{padding:0 0 0 18px;list-style:none;border-left:2px solid #f6d8ad}
+#proIA .assistIA .histIA li{margin:.8rem 0}
+#proIA .assistIA .histIA small{display:block}
+#proIA .assistIA .histIA p{font-size:14px}
+@media(max-width:840px){
+ #proIA .assistIA .colsIA{grid-template-columns:minmax(0,1fr);gap:15px}
+ #proIA .decideIA{padding:16px 0 0;border-left:none;border-top:1px solid #eeece9}
+}
+@media(max-width:440px){
+ #proIA .stepsIA{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ #proIA .assistIA button,#proIA .shortIA button{width:100%}
+}

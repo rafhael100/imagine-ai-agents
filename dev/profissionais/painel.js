@@ -96,29 +96,93 @@ if(!offline && (!staff26 || panel40.role==='titular')){
  const labels={order:'Pedido simulado',accept:'Aceite do pedido',pay:'Pagamento simulado',save:'Configuração',test:'Teste da versão',activate:'Ativação',pause:'Pausa',new:'Evento recebido',answer:'Qualificação',confirm:'Decisão de envio ao CRM fictício',reconcile:'Consulta de protocolo',reject:'Recusa',transfer:'Transferência',human:'Revisão humana',forget:'Exclusão de contexto',ask:'Consulta',score:'Avaliação',source:'Rascunho de resposta',publish:'Aprovação de resposta',suspend:'Suspensão',erase:'Exclusão',restore:'Revisão de versão',budget:'Orçamento',rotate:'Conexão simulada',revoke:'Revogação',stop:'Controle geral',job:'Modelo',connector:'Conector',support:'Implantação',help:'Pedido de ajuda',dismiss:'Descarte'};
  function log(){
   return cols((!staff26?art('<h2>Decisões e tarefas</h2>'+go('Integrações','Revisar oportunidades')+go('Memória','Revisar respostas')+s.tasks.slice().reverse().map(t=>`<p class="lineIA">${esc(t.case)} · ${esc(s.agents[t.target]?.name||'Revisão humana')}<br>${esc(t.task)} · ${esc(t.area||'')}</p>`).join('')):'')+
-   art('<h2>Últimas atividades</h2>'+(s.events.map(r=>`<div class="lineIA"><b>${esc(labels[r.op])}</b> ${r.result?badge(title[r.result]||r.result):''}<p>${esc(r.who)} · ${timeIA(r.at)} · #${esc(r.ref)}</p></div>`).join('')||'Nenhum evento.')));
+   art('<h2>Últimas atividades</h2>'+(s.events.map(r=>`<div class="lineIA"><b>${esc(helpNames[r.op]||labels[r.op])}</b> ${r.result?badge(title[r.result]||r.result):''}<p>${esc(r.who)} · ${timeIA(r.at)} · #${esc(r.ref)}</p></div>`).join('')||'Nenhum evento.')));
+ }
+ const helpNames={help:'Ajuda solicitada',support:'Análise iniciada',askTopic:'Assunto solicitado',setTopic:'Assunto confirmado',guide:'Orientação enviada',adjustGuide:'Ajuste solicitado',finishGuide:'Ajuda concluída',cancelHelp:'Ajuda cancelada'};
+ const closedIA=c=>['concluída','cancelada'].includes(c.state);
+ const codeIA=c=>'#'+String(c.id).slice(0,8).toUpperCase();
+ const helpTopic=k=>s.helpGuides[k]?.[0]||'Assunto a definir';
+ const topicIA=(chosen,k='topic')=>opt(k,'Assunto',keys(s.helpGuides).map(t=>[t,helpTopic(t)]),chosen);
+ function timelineIA(c){
+  const history=c.timeline||[{op:'help',who:'Titular',at:c.at},...(c.state==='em análise'?[{op:'support',who:'Imagine'}]:[])];
+  return '<details class="histIA"><summary>Histórico do pedido '+esc(codeIA(c))+'</summary><ol>'+
+   history.slice().reverse().map(e=>'<li><b>'+esc(helpNames[e.op])+'</b><small>'+esc(e.who)+(e.at?' · '+timeIA(e.at):' · Registro anterior')+'</small>'+
+    (e.topic?'<p>'+esc(helpTopic(e.topic))+'</p>':'')+(e.reason?'<p>'+esc(s.helpReasons[e.reason])+'</p>':'')+(e.guide?'<p>'+esc(e.guide[2])+'</p>':'')+'</li>').join('')+'</ol><small>Até 24 etapas por pedido no ambiente de teste.</small></details>';
+ }
+ function openHelpIA(){
+  if(staff26)return '<p>Não há pedidos de ajuda em andamento.</p>';
+  if(s.control.stop)return '';
+  if(s.order?.status!=='paid')return '<p>Para testar a ajuda, conclua primeiro a simulação do plano.</p>'+go('Início','Ver plano de teste');
+  return form('help',topicIA('perfil')+'<small>Escolha um assunto para receber a orientação da equipe neste painel. Use apenas dados fictícios.</small>',s.support?'Solicitar nova ajuda de teste':'Solicitar ajuda de teste');
+ }
+ function controlsIA(c){
+  const ref=c.id,step=c.state;
+  if(s.control.stop)return '<p>A consulta continua disponível durante a pausa.</p>';
+  if(staff26){
+   if(step==='solicitada')return btnI('support','Analisar implantação',{ref},'ctaIA');
+   if(step!=='em análise')return '<p>O titular pode responder em Configurações. Use Atualizar para conferir o retorno.</p>';
+   const topics=c.topic?[c.topic]:keys(s.helpGuides);
+   const review=topics.map(topic=>{
+    const [name,,guide]=(s.readyGuides||s.helpGuides)[topic];
+    const inner=form('guide','<p>'+esc(guide)+'</p>'+check('confirm','Revisei esta orientação para o titular de teste.',1,false,true),'Enviar orientação no painel',{ref,topic});
+    return topics.length===1?inner:'<details><summary>'+esc(name)+'</summary>'+inner+'</details>';
+   }).join('');
+   return '<h3>Oriente o titular</h3>'+(!c.topic?'<p>Se o assunto ainda não estiver claro, peça a confirmação antes de orientar.</p>':'')+review+
+    btnI('askTopic','Pedir confirmação do assunto',{ref});
+  }
+  if(step==='aguardando assunto')return form('setTopic',topicIA(c.topic),'Confirmar assunto',{ref});
+  if(step!=='em revisão')return '<p>Quando houver uma resposta, ela aparecerá aqui. Use Atualizar para consultá-la.</p>';
+  const guide=c.timeline[c.timeline.length-1].guide;
+  return go(guide[1],'Abrir '+guide[1],'darkIA')+
+   form('finishGuide',check('confirm','Testei a orientação e ela resolveu minha dúvida.',1,false,true),'Concluir ajuda de teste',{ref})+
+   '<details><summary>Solicitar ajuste</summary>'+form('adjustGuide',
+     opt('reason','O que aconteceu?',Object.entries(s.helpReasons))+topicIA(c.topic)+
+     '<small>Mantenha o assunto atual ou escolha “Preciso de outro assunto” para trocar.</small>','Pedir ajuste à equipe',{ref})+'</details>';
+ }
+ function helpIA(){
+  const c=s.support,archived=s.closedHelp||[];
+  const head='<div class="rowIA splitIA"><div class="eyebrow">Implantação guiada · Laboratório</div>'+(c?badge(c.state,closedIA(c)&&c.state==='concluída'):'')+'</div>';
+  if(!c)return art(head+'<h2>Ajuda para configurar agentes</h2>'+openHelpIA());
+  const finished=closedIA(c),owner=['aguardando assunto','em revisão'].includes(c.state);
+  const index=finished?3:c.state==='solicitada'?0:c.state==='em revisão'?2:1;
+  const last=c.timeline?.[c.timeline.length-1];
+  const title=finished?'Pedido '+c.state.replace(/a$/,'o'):owner?'Com o titular':'Com a equipe Imagine';
+  const path='<ol class="stepsIA" aria-label="Progresso do pedido">'+['Pedido','Análise','Revisão',c.state==='cancelada'?'Cancelado':'Conclusão'].map((n,i)=>'<li'+(i===index?' aria-current="step"':'')+'>'+n+'</li>').join('')+'</ol>';
+  const note=last?.guide?'<div class="readIA"><strong>Orientação da equipe</strong><p>'+esc(last.guide[2])+'</p></div>':
+   last?.reason?'<div class="readIA"><strong>Ajuste solicitado</strong><p>'+esc(s.helpReasons[last.reason])+'</p></div>':'';
+  const body='<div class="stackIA">'+head+'<h2>'+esc(helpTopic(c.topic))+'</h2><small>Protocolo '+esc(codeIA(c))+' · Aberto em '+timeIA(c.at)+'</small>'+path+
+   '<strong class="ownerIA">'+title+'</strong>'+note+timelineIA(c)+'</div>';
+  const decisions=finished?openHelpIA():controlsIA(c);
+  const cancel=!finished&&!staff26&&!s.control.stop?'<details><summary>Cancelar a solicitação</summary>'+form('cancelHelp',check('confirm','Cancelar apenas este pedido de ajuda fictício.',1,false,true),'Confirmar cancelamento',{ref:c.id})+'</details>':'';
+  const history=archived.length?'<details><summary>Pedidos anteriores ('+archived.length+')</summary>'+archived.slice().reverse().map(timelineIA).join('')+'<small>São exibidos os últimos cinco pedidos encerrados.</small></details>':'';
+  return '<section class="assistIA" aria-label="Ajuda de implantação">'+cols(body+'<div class="stackIA decideIA">'+decisions+cancel+history+'</div>')+'</section>';
+ }
+ function helpShortcutIA(){
+  if(!s||staff26||tab==='Configurações'||!s.support||closedIA(s.support))return '';
+  return '<div class="rowIA splitIA shortIA"><span><b>Ajuda '+esc(codeIA(s.support))+'</b> · '+esc(s.support.state)+'</span>'+go('Configurações','Acompanhar ajuda')+'</div>';
  }
  function admin(){
   const c=s.control;
-  return cols(art('<h2>Empresa de teste</h2><p>'+s.agents.length+' agente(s) · acesso exclusivo do titular</p>'+btnI('stop',c.stop?'Liberar novos testes':'Pausar o laboratório',{value:!c.stop})+btnI('connector',c.connector?'Pausar Conecta':'Retomar Conecta',{value:!c.connector})+(s.support?.state==='solicitada'?btnI('support','Analisar implantação'):esc(s.support?.state||'Sem solicitações'))+'<small>A liberação exige repetir o teste dos agentes pausados.</small>')+
+  return helpIA()+cols(art('<h2>Empresa de teste</h2><p>'+s.agents.length+' agente(s) · acesso exclusivo do titular</p>'+btnI('stop',c.stop?'Liberar novos testes':'Pausar o laboratório',{value:!c.stop})+btnI('connector',c.connector?'Pausar Conecta':'Retomar Conecta',{value:!c.connector})+'<small>A liberação exige repetir o teste dos agentes pausados.</small>')+
    art('<h2>Modelos profissionais</h2>'+keys(s.jobs).map(job=>`<div class="rowIA splitIA lineIA"><b>${esc(s.jobs[job][0])} · v${s.version}</b>${btnI('job',c.disabled.includes(job)?'Liberar':'Suspender',{job})}</div>`).join('')));
  }
  const panels={'Início':home,'Profissões':jobs,'Meus agentes':agents,'Memória':memory,'Integrações':connect,'Consumo':costs,'Resultados':results,'Atividades':log,'Controles':admin,
- 'Configurações':()=>art('<h2>Implantação guiada</h2><p>Configure os agentes no seu ritmo ou registre um pedido de ajuda fictício.</p>'+go('Meus agentes','Identidade e permissões')+go('Consumo','Limites de IA')+(s.support?badge(s.support.state):btnI('help','Solicitar ajuda de teste')))};
+ 'Configurações':()=>helpIA()+art('<h2>Configurar por conta própria</h2><div class="rowIA">'+go('Meus agentes','Identidade e permissões')+go('Consumo','Limites de IA')+'</div>')};
  function panel(){
   if(!s&&!loading)queueMicrotask(()=>run('read'));
-  return `<section id="proIA"><div class="rowIA splitIA"><div><small class="eyebrow">Imagine Agentes · Homologação</small><h1 tabindex="-1">Profissionais digitais</h1></div>${btnI('read','Atualizar')}</div><p>Ambiente de teste · Use somente dados fictícios. Sem cobranças ou envios.</p><div role="navigation" class="tabsIA" aria-label="Profissionais digitais">${tabs().map(k=>`<button type="button" data-ia="tab" data-val="${esc(JSON.stringify({key:k}))}" ${tab===k?'aria-current="page"':''}>${esc(k)}</button>`).join('')}</div>${s?.control.stop?'<p class="noticeIA">Laboratório pausado pela administração.</p>':''}<div role="status" tabindex="-1" class="${message?'noticeIA':''}">${esc(message)}</div>${s?panels[tab]():message?'':'Carregando…'}</section>`;
+  return `<section id="proIA"><div class="rowIA splitIA"><div><small class="eyebrow">Imagine Agentes · Homologação</small><h1 tabindex="-1">Profissionais digitais</h1></div>${btnI('read','Atualizar')}</div><p>Ambiente de teste · Use somente dados fictícios. Sem cobranças ou envios.</p><div role="navigation" class="tabsIA" aria-label="Profissionais digitais">${tabs().map(k=>`<button type="button" data-ia="tab" data-val="${esc(JSON.stringify({key:k}))}" ${tab===k?'aria-current="page"':''}>${esc(k)}</button>`).join('')}</div>${s?.control.stop?'<p class="noticeIA">Laboratório pausado pela administração.</p>':''}<div role="status" tabindex="-1" class="${message?'noticeIA':''}">${esc(message)}</div>${helpShortcutIA()}${s?panels[tab]():message?'':'Carregando…'}</section>`;
  }
  function paint(){
   if(screen!=='pilotIA')return;
   $('#main').innerHTML=panel();
-  $('#proIA [aria-current]')?.scrollIntoView({block:'nearest',inline:'center'});
+  $('#proIA .tabsIA [aria-current]')?.scrollIntoView({block:'nearest',inline:'center'});
   const focus=$('#proIA '+(message?'[role=status]':'h1'));focus?.focus({preventScroll:true});
   $('#proIA').scrollIntoView({block:'start'});
  }
  async function run(action,d={}){
   if(loading||busy)return;
   if(['erase','forget','stop','job','connector','revoke'].includes(action)&&!confirm(['erase','forget'].includes(action)?'Excluir este conteúdo e suas versões do teste?':'Confirmar a mudança no laboratório?'))return;
+  if(action==='read'&&pending26&&!confirm('Atualizar e descartar edições não salvas?'))return;
   message='';
   if(['tab','edit','learn','correct'].includes(action)){
    if(pending26&&!confirm('Descartar edições não salvas?'))return;

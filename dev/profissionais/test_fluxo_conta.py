@@ -127,3 +127,20 @@ class FluxoConta(unittest.TestCase):
         self.assertEqual(local["metrics"]["local"], 1)
         self.assertEqual(local["metrics"]["complex"], 1)
         self.assertNotIn(query["question"], str(self.send("read", staff=True)))
+
+    def test_ajuda_com_duas_visoes(self):
+        case=self.send("help",topic="memoria")["support"]
+        key=case['id']
+        s=self.send('support',staff=True,ref=key)
+        self.assertNotIn('order',s)
+        self.send('askTopic',staff=True,ref=key)
+        self.send('setTopic',ref=key,topic='memoria')
+        self.send('guide',success=False,ref=key,topic='memoria',confirm=True)
+        self.send('guide',staff=True,ref=key,topic='memoria',confirm=True)
+        self.send('adjustGuide',ref=key,reason='passo',topic='memoria')
+        self.send('guide',staff=True,ref=key,topic='memoria',confirm=True)
+        self.send('finishGuide',staff=True,success=False,ref=key,confirm=True)
+        result=self.send('finishGuide',ref=key,confirm=True)
+        self.assertEqual(result['support']['state'],'concluída')
+        self.assertEqual(self.send('read',staff=True)['support'],result['support'])
+        self.assertEqual(result['usage'],{})

@@ -1,5 +1,11 @@
 # STATUS-ATUAL — Imagine AI Agents
 
+## 26/12/2026 · Ajuda de implantação em Profissionais · Dev
+
+Depois da análise, a equipe pode confirmar o assunto e revisar a orientação antes de apresentá-la no painel. O titular pode testar a orientação, pedir ajuste, concluir ou cancelar a ajuda. O histórico identifica quem deve agir a seguir. Os pedidos antigos mantêm seus protocolos.
+
+A mudança fica restrita ao laboratório do titular de teste na Imagine Conta. A fila administrativa de implantações reais continua separada. As verificações locais de domínio, isolamento, adaptador, componentes e atualização passaram. A instalação na VPS e o teste autenticado desta revisão ainda precisam de confirmação. Consulte o [roteiro da versão 3](dev/profissionais/ENTREGA.md).
+
 ## 26/12/2026 · Orçamento e revisão de respostas no piloto
 
 O titular autorizou a publicação das duas correções, a atualização exclusiva da Conta Dev e a validação de Agentes, incluindo a administração de implantações. O campo de consumo conserva o teto zero. Ao aprovar uma resposta, o motor retira da revisão somente perguntas e variantes cobertas para os agentes escolhidos. A suspensão permite abrir uma nova sugestão. A atualização preserva os dados existentes e não executa limpeza retroativa.
