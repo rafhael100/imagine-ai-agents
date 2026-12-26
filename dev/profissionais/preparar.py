@@ -14,7 +14,7 @@ SUMS = {
     "instalar.py": "1649742ebf9ee60518e99ff620cd35bef383af8db2ed574859621490d3744d73",
     "consumo.test.cjs": "7fbe8b81a9498021751cccb10e5319b568dbb90c3ca65c167fd27de4b56e2ee3",
     "implantacoes.test.cjs": "711202e47bebc4f3b0d8e96e9e4d23d271fa23a0aef349eb5b34b291730e04db",
-    "navegador.cjs": "d90c4667478d018df40c31717c434bbdd7700d3802f7607d1b95154758bb68b3"
+    "navegador.cjs": "6bad3651e82bbf14a644ce5733e23e49687242362f7b5e06be11419f421f91a3"
 }  # manifesto
 
 

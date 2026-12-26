@@ -67,7 +67,7 @@ async function main(){
     await p.locator('#proIA article').first().waitFor();
    }
    await click(client,'Configurações');
-   await client.getByLabel('Assunto',{exact:true}).selectOption('memoria');
+   await client.locator("select[name=topic]").selectOption('memoria');
    await click(client,'Solicitar ajuda de teste');await see(client,'solicitada');
    await click(staff,'Atualizar');await click(staff,'Analisar implantação');await see(staff,'em análise');
    await click(staff,'Pedir confirmação do assunto');await see(staff,'aguardando assunto');
