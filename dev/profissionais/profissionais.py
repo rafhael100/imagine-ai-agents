@@ -211,6 +211,8 @@ def request(db,scope,staff,op,d,revision,request_id,now=None):
         row=db.execute('select doc from lab_v1 where tenant=? and holder=?',scope).fetchone()
         s=json.loads(row[0]) if row else start()
         changed=expire(s,now)
+        if db.execute("select 1 from sqlite_master where type='table' and name='crm_fixture'").fetchone():
+            db.execute('delete from crm_fixture where org=? and holder=? and until<=?',(*scope,now))
         msg=''
         if op!='read':
             event=sig([op,d,staff])
@@ -226,7 +228,7 @@ def request(db,scope,staff,op,d,revision,request_id,now=None):
                     msg=activate(s,op,d,now)
                 else:
                     need(not s['control']['stop'] or op in ('erase','forget','suspend'))
-                    msg=operate(s,op,d,now,scope)
+                    msg=operate(s,op,d,now,scope,db)
                 changed=True
                 s['v']+=1
                 s['pending'][request_id]=event
@@ -240,9 +242,151 @@ def request(db,scope,staff,op,d,revision,request_id,now=None):
         return dict(lab=view(s,staff,now),message=msg)
 
 
+
+FIELDS=('interest','area','budget','features','when')
+PROMPTS=('Você quer comprar ou alugar?', 'Em que bairro procura?', 'Qual é a faixa de valor?',
+         'Quais características são essenciais?', 'Para quando planeja a mudança?')
+LISTINGS=[('AP-12','Aldeota',450000,'2 quartos e varanda'),('AP-17','Centro',315000,'2 quartos')]
+
+
+class Conecta:
+    """Contrato CRM v1 local. Só o adaptador pode confirmar um efeito no sistema fictício."""
+    def __init__(self,db,scope):
+        self.db,self.scope=db,tuple(scope)
+        db.execute('''create table if not exists crm_fixture(org text,holder text,event text,
+            source text,receipt text,until integer,primary key(org,holder,event))''')
+
+    def seed(self,ref,consent,now):
+        need(type(consent) is bool and type(ref) is str and re.fullmatch('DEMO-[0-9]{1,8}',ref))
+        row={'version':1,'kind':'lead.created','event':ref,'allow':consent,'purpose':'imoveis','channel':'lab'}
+        old=self.db.execute('select source from crm_fixture where org=? and holder=? and event=?',
+                            (*self.scope,ref)).fetchone()
+        if old:
+            need(json.loads(old[0])==row,'Evento divergente. Confira o consentimento e use outra referência fictícia.')
+        else:
+            self.db.execute('insert into crm_fixture values(?,?,?,?,null,?)',
+                            (*self.scope,ref,json.dumps(row),now+86400))
+        return row
+
+    def read(self,ref,now):
+        r=self.db.execute('select source,receipt from crm_fixture where org=? and holder=? and event=? and until>?',
+                          (*self.scope,ref,now)).fetchone()
+        need(r,'Evento de outra empresa, ausente ou expirado.')
+        row=json.loads(r[0])
+        need(row==dict(version=1,kind='lead.created',event=ref,allow=True,purpose='imoveis',channel='lab'),
+             'Sem consentimento de contato. Nenhuma mensagem foi enviada.')
+        return json.loads(r[1]) if r[1] else None
+
+    def confirm(self,case,mode,now):
+        ref=case['ref']
+        receipt=self.read(ref,now)
+        key=case['digest']
+        if mode=='check':
+            need(receipt and receipt['key']==key,'Não houve confirmação. Revise no CRM antes de qualquer nova tentativa.')
+            return receipt
+        need(not receipt and mode in ('ok','fail','lost'))
+        if mode=='fail':return None
+        receipt=dict(key=key,protocol=uid(),opportunity='Qualificada',owner='Corretor de teste',
+                     summary=case['summary'],next=case['next'],at=now)
+        cur=self.db.execute('update crm_fixture set receipt=? where org=? and holder=? and event=? and receipt is null',
+                            (json.dumps(receipt),*self.scope,ref))
+        need(cur.rowcount==1)
+        return receipt if mode=='ok' else None
+
+
 def expire(s,now):
-    return False
+    remove=[k for k,c in s['cases'].items() if c['expires']<=now]
+    for k in remove:del s['cases'][k]
+    if remove:s['tasks']=[t for t in s['tasks'] if t['case'] not in remove]
+    expired=[k for k,v in s['suggestions'].items() if v['until']<=now]
+    for k in expired:del s['suggestions'][k]
+    return bool(remove or expired)
 
 
-def operate(s,op,d,now,scope):
-    raise Denied('Operação indisponível.')
+def qualify(s,c,agent,values,now):
+    need(type(values) is dict and set(values)<=set(FIELDS) and c['state']=='interview')
+    for k,v in values.items():
+        if v:c['facts'][k]=number(v,1,100000000) if k=='budget' else text(v,90)
+    facts=c['facts']
+    for k,q in zip(FIELDS,PROMPTS):
+        if k not in facts:
+            c['question']=q
+            return q
+    results=[]
+    if 'imoveis' in agent['tools'] and norm(facts['interest']) in ['comprar','compra']:
+        results=[code for code,area,cost,features in LISTINGS if norm(facts['area'])==norm(area)
+                 and cost<=facts['budget'] and norm(facts['features']) in norm(features)]
+    c['summary']=' · '.join([facts['interest'],facts['area'],'R$ '+str(facts['budget']),facts['features'],facts['when']])
+    c.update(state='review',listings=results,until=now+1800,question='',
+             **{'next':'Validar opções com o corretor' if results else 'Pedir ao corretor uma busca personalizada'})
+    c['digest']=sig([c['ref'],c['facts'],c['next'],agent['version'],agent['revision'],c['until']])
+    s['metrics']['proposed']+=1
+    return 'Revise a qualificação antes de atualizar o CRM de teste.'
+
+
+def operate(s,op,d,now,scope,db):
+    if op in ('source','publish','suspend','erase','restore','ask','score','dismiss'):
+        return knowledge(s,op,d,now)
+    need(op in ('forget','new','transfer','answer','reject','human','confirm','reconcile'))
+    crm=Conecta(db,scope)
+    ref=d['ref']
+    if op=='forget':
+        need(ref in s['cases'])
+        del s['cases'][ref]
+        s['tasks']=[t for t in s['tasks'] if t['case']!=ref]
+        # The source keeps its own idempotency receipt without the deleted summary.
+        db.execute("update crm_fixture set receipt=? where org=? and holder=? and event=?",
+                   (json.dumps({'erased':True}),*scope,ref))
+        return 'Contexto removido. A referência fica bloqueada durante a retenção de teste.'
+    need(s['control']['connector'],'O conector está pausado.')
+    if op=='new':
+        a=profile(s,d['agent'],'crm')
+        need(a['role']=='sdr')
+        crm.seed(ref,d['consent'],now)
+        current=crm.read(ref,now)
+        if ref in s['cases']:return 'Evento repetido. O atendimento já existe.'
+        need(not current and len(s['cases'])<50)
+        s['cases'][ref]=dict(ref=ref,agent=a['id'],revision=a['revision'],expires=now+86400,
+            state='interview',question=PROMPTS[0],facts={},assignee=a['id'],version=a['revision'])
+        return f"{a['name']} · "+PROMPTS[0]
+    c=s['cases'][ref]
+    if op=='human':
+        need(c['assignee']!='human')
+        c['assignee']='human'
+        if c['state']!='confirmed':c['state']='cancelled'
+        s['metrics']['human']+=1
+        s['tasks'].append(dict(case=ref,target='human',at=now,task='Revisar atendimento'))
+        return 'Aguardando revisão humana no laboratório.'
+    if op=='transfer':
+        need(c['state']=='confirmed' and d['confirm'] is True)
+        source=profile(s,c['assignee'],'contexto')
+        dest=profile(s,d['agent'],'contexto')
+        need(source['revision']==c['version'] and NEXT.get(source['role'])==dest['role'])
+        c.update(assignee=dest['id'],version=dest['revision'])
+        s['tasks'].append(dict(case=ref,target=dest['id'],at=now,task=JOBS[dest['role']][1],
+                               area=c['facts']['area'],intent=c['facts']['interest']))
+        return 'Tarefa transferida com região e interesse. Histórico de conversa preservado na origem.'
+    a=profile(s,c['agent'],'crm')
+    need(c['revision']==a['revision'] and c['assignee']==a['id'])
+    crm.read(ref,now)
+    if op=='answer':return qualify(s,c,a,d['values'],now)
+    if op=='reject':
+        need(c['state']=='review')
+        c['state']='cancelled'
+        return 'Atualização recusada. Sem encaminhamento.'
+    need(op in ('confirm','reconcile') and d['digest']==c['digest'])
+    if op=='confirm':
+        need(c['state']=='review' and c['until']>now and d['confirm'] is True and d['mode'] in ('ok','lost','fail'))
+        c.update(approved=now,state='approved')
+        mode=d['mode']
+    else:
+        need(c['state']=='unknown')
+        mode='check'
+    received=crm.confirm(c,mode,now)
+    if received:
+        c.update(state='confirmed',receipt=received['protocol'],confirmed=now)
+        s['metrics']['confirmed']+=1
+        return 'CRM de teste confirmou a atualização e o encaminhamento ao corretor.'
+    c['state']='unknown' if mode=='lost' else 'failed'
+    s['metrics']['blocked']+=1
+    return 'Resultado incerto. Consulte o protocolo sem reenviar.' if mode=='lost' else 'Falha antes da atualização. Sem encaminhamento.'

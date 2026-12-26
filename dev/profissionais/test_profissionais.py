@@ -56,3 +56,52 @@ class Onboarding(Fixture):
         a=request(*args,'a'*32)
         self.assertEqual(request(*args,'a'*32)['lab'],a['lab'])
         self.assertRaises(Denied,request,*args,'b'*32)
+
+
+class Sales(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.buy()
+        self.a=self.agent()
+        self.ref='DEMO-7'
+    def lead(self):
+        self.send('new',ref=self.ref,agent=self.a,consent=True)
+        self.send('answer',ref=self.ref,values={'interest':'Comprar'})
+        self.assertIn('bairro',self.message)
+        return self.send('answer',ref=self.ref,values=dict(area='Aldeota',budget=500000,features='2 quartos',when='Julho'))['cases'][self.ref]
+    def test_owner(self):
+        from profissionais import Conecta
+        self.assertRaises(Denied,self.send,'new',agent=self.a,ref=self.ref,consent=False)
+        case=self.lead()
+        self.assertEqual(case['listings'],['AP-12'])
+        self.assertRaises(Denied,Conecta(self.db,('empresa-b','titular')).read,self.ref,self.now)
+        self.send('new',ref=self.ref,agent=self.a,consent=True)
+        self.assertIn('repetido',self.message)
+        self.assertRaises(Denied,self.send,'confirm',ref=self.ref,digest=case['digest'],confirm=False,mode='ok')
+        self.send('confirm',ref=self.ref,digest=case['digest'],confirm=True,mode='lost')
+        self.assertEqual(self.state['cases'][self.ref]['state'],'unknown')
+        self.assertRaises(Denied,self.send,'confirm',ref=self.ref,digest=case['digest'],confirm=True,mode='ok')
+        self.send('reconcile',ref=self.ref,digest=case['digest'])
+        self.assertRaises(Denied,self.send,'reconcile',ref=self.ref,digest=case['digest'])
+        self.assertEqual(self.state['metrics']['confirmed'],1)
+        other=self.agent('vendas')
+        last=self.agent('pos')
+        self.assertRaises(Denied,self.send,'transfer',ref=self.ref,agent=last,confirm=True)
+        self.send('transfer',ref=self.ref,agent=other,confirm=True)
+        self.send('transfer',ref=self.ref,agent=last,confirm=True)
+        self.assertNotIn('budget',self.state['tasks'][0])
+        self.send('human',ref=self.ref)
+        self.send('forget',ref=self.ref)
+        self.assertFalse(self.state['tasks'])
+        self.assertRaises(Denied,self.send,'new',ref=self.ref,agent=self.a,consent=True)
+    def test_failure(self):
+        c=self.lead()
+        self.send('confirm',ref=self.ref,digest=c['digest'],confirm=True,mode='fail')
+        self.assertEqual(self.state['cases'][self.ref]['state'],'failed')
+        self.assertFalse(self.state['metrics']['confirmed'])
+    def test_expire(self):
+        c=self.lead()
+        self.now+=1801
+        self.assertRaises(Denied,self.send,'confirm',ref=self.ref,digest=c['digest'],confirm=True,mode='ok')
+        self.now+=86400
+        self.assertFalse(self.send('read')['cases'])
