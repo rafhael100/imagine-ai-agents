@@ -1,5 +1,9 @@
 # STATUS-ATUAL — Imagine AI Agents
 
+## 26/12/2026 · Profissionais digitais em laboratório
+
+Desenvolvimento e instalação autorizados somente para o titular de teste no Dev. [Auditoria](dev/profissionais/AUDITORIA.md) e [percurso, testes, reversão e pendências](dev/profissionais/ENTREGA.md). Domínio persistente e integração ao painel da Conta testados isoladamente. Provedor, pagamento e CRM externo fictícios. Nenhum novo preço contratual, consumo pago, permissão externa ou liberação de produção. Consultar a PR para o estado da instalação.
+
 ## Atualização documental — 23/12/2026
 
 O titular autorizou registrar no GitHub as definições do Imagine Social e do operador de voz, já documentadas nesta data.
