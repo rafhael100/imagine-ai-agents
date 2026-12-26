@@ -128,10 +128,6 @@ def activate(s,op,d,now):
         s['provider']+=1
         s['enabled']=op=='rotate'
         return 'Conexão fictícia renovada.' if s['enabled'] else 'Gerações bloqueadas. As respostas locais continuam disponíveis.'
-    if op=='help':
-        need(not s['support'])
-        s['support']=dict(id=uid(),state='solicitada',at=now)
-        return 'Solicitação de implantação registrada no laboratório, sem cobrança.'
     if op=='save':
         role=d['job']
         need(role in JOBS and role not in s['control']['disabled'])
@@ -165,12 +161,110 @@ def activate(s,op,d,now):
     return 'Agente ativo apenas no laboratório.'
 
 
+# Roteiros locais. Nenhum dado de conversas ou instrução livre passa à equipe.
+GUIDES = {
+    'perfil': ('Identidade e permissões', 'Meus agentes',
+               'Abra o agente de teste e confira o nome, o objetivo e as ferramentas permitidas. '
+               'Teste a versão e leia a prévia antes de decidir se deseja ativá-la.'),
+    'memoria': ('Respostas locais', 'Memória',
+                'Escolha um agente ativo com respostas locais. Cadastre uma pergunta estável, '
+                'a resposta e a fonte. Após revisar e aprovar, repita a pergunta e confira “0 chamadas”.'),
+    'crm': ('Qualificação no CRM fictício', 'Integrações',
+            'Escolha um SDR ativo com CRM fictício. Use uma referência de teste inédita e confira '
+            'o consentimento antes da qualificação. Se o retorno se perder, consulte o protocolo sem reenviar.'),
+    'limite': ('Limite de consumo', 'Consumo',
+               'Confira o teto e o saldo do simulador. O limite zero impede novas gerações. '
+               'As respostas locais aprovadas continuam disponíveis mesmo com a simulação desligada.'),
+}
+REASONS = {'passo':'Não encontrei a opção', 'teste':'O resultado foi diferente', 'tema':'Preciso de outro assunto'}
+HINTS = {
+    'perfil': ('Em Profissionais, escolha Meus agentes. Se ainda não houver um agente, comece em Profissões.',
+               'Confira se a versão testada ainda é a atual. Se o perfil mudou, teste outra vez antes de aprovar.'),
+    'memoria': ('Em Profissionais, abra Memória e procure Ensinar uma resposta. Essa tela exige um agente ativo com acesso às respostas locais.',
+                'Confira a validade, o agente autorizado e se a pergunta é uma variante aprovada. Valores e dados variáveis exigem uma fonte atual.'),
+    'crm': ('Em Profissionais, abra Integrações e procure Receber lead de teste. É necessário um SDR ativo com a ferramenta de CRM.',
+            'Confira a referência e o estado do recibo. Um retorno incerto não autoriza outro envio. Consulte o protocolo.'),
+    'limite': ('Em Profissionais, abra Consumo. O titular encontra o campo de teto em Controle do titular.',
+               'Verifique se o simulador está ligado, se o teto é maior que zero e se há saldo no mês. Respostas locais não consomem saldo.'),
+}
+
+
+def guide_for(case,topic):
+    guide=list(GUIDES[topic])
+    for event in reversed(case.get('timeline',[])):
+        if event['op']=='guide':break
+        if event.get('topic')==topic and event.get('reason') in ('passo','teste'):
+            guide[2]=HINTS[topic][int(event['reason']=='teste')]
+            break
+    return guide
+
+
+FINAL_HELP = ('concluída', 'cancelada')
+# Operação -> papel da equipe, etapas válidas, destino e campos específicos.
+HELP_MOVES = {
+    'support': (True, ('solicitada',), 'em análise', ()),
+    'askTopic': (True, ('em análise',), 'aguardando assunto', ()),
+    'setTopic': (False, ('aguardando assunto',), 'em análise', ('topic',)),
+    'guide': (True, ('em análise',), 'em revisão', ('topic','confirm')),
+    'adjustGuide': (False, ('em revisão',), 'em análise', ('reason','topic')),
+    'finishGuide': (False, ('em revisão',), 'concluída', ('confirm',)),
+    'cancelHelp': (False, ('solicitada','em análise','aguardando assunto','em revisão'), 'cancelada', ('confirm',))
+}
+
+
+def assistance(s,staff,op,d,now):
+    need(not s['control']['stop'], 'O laboratório está pausado. Consulte o histórico.')
+    need(s['order'] and s['order']['status']=='paid', 'Confirme primeiro o pagamento fictício.')
+    case=s['support']
+    if op=='help':
+        need(not staff and (not case or case['state'] in FINAL_HELP), 'Confira o pedido de ajuda em andamento.')
+        need(not d or (set(d)=={'topic'} and type(d['topic']) is str and d['topic'] in GUIDES))
+        if case:
+            s['closedHelp']=(s.get('closedHelp',[])+[case])[-5:]
+        case=s['support']=dict(id=uid(),state='solicitada',at=now,topic=d.get('topic'),timeline=[])
+    else:
+        is_team,allowed,next_state,fields=HELP_MOVES[op]
+        need(staff is is_team and case and case['state'] in allowed, 'Esta etapa não está disponível para o seu perfil.')
+        # A versão anterior enviava a análise inicial sem campos e validava a revisão global.
+        need((op=='support' and not d) or (set(d)=={'ref',*fields} and d['ref']==case['id']),
+             'Atualize a tela e confira o protocolo.')
+        if 'confirm' in fields:need(d['confirm'] is True, 'Confirme a decisão para continuar.')
+        if 'topic' in fields:
+            need(type(d['topic']) is str and d['topic'] in GUIDES)
+            if op=='guide':
+                need(not case.get('topic') or case['topic']==d['topic'], 'Confirme o assunto com o titular.')
+            if op=='adjustGuide':
+                need(type(d['reason']) is str and d['reason'] in REASONS)
+                need((d['topic']!=case.get('topic'))==(d['reason']=='tema'),
+                     'Selecione outro assunto apenas se precisar mudar de tema.')
+            case['topic']=d['topic']
+        if 'timeline' not in case:
+            # Pedido v2. A data de entrada é conhecida, a de análise pode já ter saído do log.
+            case['timeline']=[dict(op='help',at=case['at'],who='Titular')]
+            if case['state']=='em análise':
+                case['timeline'].append(dict(op='support',at=None,who='Imagine'))
+        case['state']=next_state
+    log=dict(op=op,at=now,who='Imagine' if staff else 'Titular')
+    if case.get('topic'):log['topic']=case['topic']
+    if op=='adjustGuide':log['reason']=d['reason']
+    if op=='guide':
+        # Conservar o texto revisado mesmo que o catálogo mude depois.
+        log['guide']=guide_for(case,case['topic'])
+    case['timeline']=(case['timeline']+[log])[-24:]
+    case['updated']=now
+    return {'help':'Pedido de teste registrado. Acompanhe por aqui.',
+            'support':'Análise iniciada. Confira o assunto da solicitação.',
+            'askTopic':'Aguardando o titular indicar o assunto.',
+            'setTopic':'Assunto confirmado. A equipe já pode revisar.',
+            'guide':'Orientação disponível para revisão do titular no laboratório.',
+            'adjustGuide':'Ajuste solicitado. O protocolo continua aberto.',
+            'finishGuide':'Ajuda concluída pelo titular. Nenhum agente foi ativado por esta ação.',
+            'cancelHelp':'Pedido de ajuda cancelado. Seu plano e seus agentes continuam iguais.'}[op]
+
+
 def administer(s,op,d):
     c=s['control']
-    if op=='support':
-        need(s['support'] and s['support']['state']=='solicitada')
-        s['support']['state']='em análise'
-    elif op=='job':
+    if op=='job':
         role=d['job']
         need(role in JOBS)
         if role in c['disabled']:c['disabled'].remove(role)
@@ -191,7 +285,10 @@ def view(s,staff,now):
     data={k:s[k] for k in ('v','metrics','control','support','budget','enabled','threshold','usage')}
     data.update(plans=PLANS,jobs=JOBS,version=VERSION,month=dt.datetime.fromtimestamp(now,MONTH).strftime('%Y-%m'),
                 extra=EXTRA,events=s['events'][-25:][::-1])
+    data.update(helpGuides=GUIDES,helpReasons=REASONS,closedHelp=s.get('closedHelp',[]))
     if staff:
+        if s['support'] and s['support']['state']=='em análise':
+            data['readyGuides']={key:guide_for(s['support'],key) for key in GUIDES}
         data.update(agents=[{'role':a['role'],'state':a['state'],'revision':a['revision']} for a in s['agents'].values()])
     else:
         data.update({k:s[k] for k in ('agents','order','faq','suggestions','cases','tasks','provider')})
@@ -223,8 +320,9 @@ def request(db,scope,staff,op,d,revision,request_id,now=None):
                 msg='Operação já registrada.'
             else:
                 need(revision==s['v'],'A versão mudou. Reabra o laboratório para conferir.')
-                if staff:msg=administer(s,op,d)
-                elif op in ('order','accept','pay','save','test','activate','pause','budget','rotate','revoke','help'):
+                if op=='help' or op in HELP_MOVES:msg=assistance(s,staff,op,d,now)
+                elif staff:msg=administer(s,op,d)
+                elif op in ('order','accept','pay','save','test','activate','pause','budget','rotate','revoke'):
                     need(not s['control']['stop'] or op in ('pause','revoke'))
                     msg=activate(s,op,d,now)
                 else:

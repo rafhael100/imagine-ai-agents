@@ -27,55 +27,76 @@ def digest(b):
     return hashlib.sha256(b).hexdigest()
 
 
-REVISION = '18c4d205e562bd1383ecbb0a86bd9562b8007508'
-SUMS = {'profissionais.py': 'dfc05ea4af40e753c4bce840f2c654fcc9882db5fb1daa9e6e8ccf7f62e459c0',
- 'painel.js': 'ec4d0651abb474acc7ee24cd2b09fb019c6095299ca34d2b0ea5c0e21dc03b77',
- 'test_profissionais.py': '748a15e174ad30ad956e06d2a6432dad21526ad7ade0180e2d5200d2e0be99ff',
- 'test_percurso.py': 'ae5ab5c9a03dfa85ba97e60c618d44da7e49cd7e6e8a6879dfa467173f25a168',
- 'test_memoria_extra.py': '0505067fb0f53e8cf4b2b9d9163b0d12139416a6633c6e6f9bb012323fdd0387',
- 'test_implantacoes.py': '2e6d7e77252dfa0d1268ec89bf9726f1f37a76c71c0ca49679d1405a07ebdc88'}
-V1_ENGINE = '863e659d4cfefaf9c70ccd5abc793042df74746c9ea7264a8345d8b5b722bbdd'
-V1_JS = 'd94b48c080906d3088870bec431878eee7b1c759974684828cff82b4b24ee429'
+SUMS = {
+    "profissionais.py": "90d395a1d82763fe58f51abd3fb0c3f22b02587437de188e58341327d260de45",
+    "painel.js": "4038726405567a0908462c431b3db6e4bc85fc81a86dd901eab24f93721ceb61",
+    "painel.css": "3660f8151ca7a59a845b5b8bbe4bcedfbcc8bc49982368143631b3adb983ef6e",
+    "test_profissionais.py": "748a15e174ad30ad956e06d2a6432dad21526ad7ade0180e2d5200d2e0be99ff",
+    "test_implantacoes.py": "6bd73d0de7043442c4b01008607961cc8c0ce34b177c23768ce7985acb46b6a4",
+    "test_memoria_extra.py": "0505067fb0f53e8cf4b2b9d9163b0d12139416a6633c6e6f9bb012323fdd0387",
+    "test_percurso.py": "ae5ab5c9a03dfa85ba97e60c618d44da7e49cd7e6e8a6879dfa467173f25a168"
+}  # manifesto
+V2_ENGINE = 'dfc05ea4af40e753c4bce840f2c654fcc9882db5fb1daa9e6e8ccf7f62e459c0'
+ADMIN_RELEASE = '3580d00ec119f4e17b34a4a00c912d55479d4bd5dcea70e751112748f956e501'
+PARTS = {
+    'painel.js': ('// Profissionais · painel autenticado do Imagine Agentes',21549,
+                  'ec4d0651abb474acc7ee24cd2b09fb019c6095299ca34d2b0ea5c0e21dc03b77'),
+    'painel.css': ('#proIA{--accentIA:',3984,
+                   '61a52bcd75d2b48bb5729c9cb0a2d67761b30e959d74f7eae87584ac07dfd41a')
+}
+
+
+def admin_base(ops):
+    # Reconstituir em memória a última instalação, sem importar o build legado.
+    root=check_permissions(ops/'admin-c4c0cc10f3')
+    release=check_permissions(root/'release.py')
+    raw=release.read_bytes()
+    require(digest(raw)==ADMIN_RELEASE,'Revisar a instalação do Admin')
+    admin={'__file__':str(release),'__name__':'previous_admin'}
+    exec(raw,admin)
+    for key,expected in admin['FILES'].items():
+        admin['verified'](root/key,expected)
+    builder={'__file__':str(root/'build.py'),'__name__':'admin_builder2612'}
+    exec(admin['verified'](root/'build.py',admin['FILES']['build.py']),builder)
+    return builder['integrate'](check_permissions(ops/'admin-integrado-2612.before').read_bytes())
+
+
+def materialize():
+    for key,expected in SUMS.items():
+        require(digest(check_permissions(HERE/key).read_bytes())==expected,'Revisar '+key)
 
 
 def upgrade(raw):
-    """Troca somente os dois componentes conhecidos sem remontar a Conta."""
+    """Troca somente os três componentes conhecidos sem remontar a Conta."""
     code = raw.decode()
     prefix, suffix = 'professionalsPilot={}\nexec(', ',professionalsPilot)\n'
     require(code.count(prefix) == code.count(suffix) == 1, 'Motor do piloto incompatível')
     literal = code.split(prefix, 1)[1].split(suffix, 1)[0]
     engine = ast.literal_eval(literal)
     require(isinstance(engine, str) and literal == repr(engine)
-            and digest(engine.encode()) == V1_ENGINE, 'Revisar motor instalado')
-    before, after = '(s.budget||2500)/100', '(s.budget??0)/100'
-    current = (HERE/'painel.js').read_text()
-    original = current.replace(after, before)
-    require(current.count(after) == 1 and digest(original.encode()) == V1_JS, 'Revisar painel de origem')
-    line, = [l for l in code.splitlines() if l.startswith('TEMPLATE25=')]
-    expr = ast.parse(line).body[0].value
-    while isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute) and expr.func.attr == 'replace':
-        expr = expr.func.value
-    require(ast.literal_eval(expr).count(original) == 1 and code.count(before) == 1,
-            'Painel instalado incompatível')
-    new_engine = (HERE/'profissionais.py').read_text()
-    code = code.replace(before, after).replace(prefix+literal+suffix, prefix+repr(new_engine)+suffix)
-    compile(code, 'api.py', 'exec')
+            and digest(engine.encode()) == V2_ENGINE, 'Revisar motor instalado')
+    matches=[l for l in code.splitlines() if l.startswith('TEMPLATE25=')]
+    require(len(matches)==1,'Modelo de página inesperado')
+    line=matches[0]
+    expr=ast.parse(line).body[0].value
+    while isinstance(expr,ast.Call) and isinstance(expr.func,ast.Attribute) and expr.func.attr=='replace':
+        expr=expr.func.value
+    html=ast.literal_eval(expr)
+    for key,(prefix_part,size,expected) in PARTS.items():
+        require(html.count(prefix_part)==1,'Componente ausente ou repetido '+key)
+        start=html.index(prefix_part)
+        original=html[start:start+size]
+        require(digest(original.encode())==expected,'Revisar componente instalado '+key)
+        content=(HERE/key).read_text()
+        require('</style' not in content.lower() and '</script' not in content.lower(),'Formato inválido '+key)
+        html=html[:start]+content+html[start+size:]
+    tail=line.encode()[expr.end_col_offset:].decode()
+    new_engine=(HERE/'profissionais.py').read_text()
+    compile(new_engine,'profissionais.py','exec')
+    code=code.replace(line,'TEMPLATE25='+repr(html)+tail,1)
+    code=code.replace(prefix+literal+suffix,prefix+repr(new_engine)+suffix,1)
+    compile(code,'api.py','exec')
     return code.encode()
-
-
-def materialize(download):
-    for name, expected in SUMS.items():
-        f = HERE / name
-        if not f.exists():
-            require(download, 'Ausente componente local '+name)
-            url = 'https://raw.githubusercontent.com/rafhael100/imagine-ai-agents/'+REVISION+'/dev/profissionais/'+name
-            data = subprocess.check_output(['curl','-qfsS','--max-time','25','--max-filesize','120000',url],timeout=30)
-            require(digest(data)==expected, 'Conteúdo divergente '+name)
-            with f.open('xb') as out:
-                out.write(data)
-                out.flush()
-                os.fsync(out.fileno())
-        require(digest(check_permissions(f).read_bytes()) == expected, 'Revisar '+name)
 
 
 def isolated_tests():
@@ -107,7 +128,10 @@ def probe_http():
     require(b'expired677' in form and b'id="signin"' in form, 'Login ausente '+name)
     screen=request('whatsapp',path)
     require(b'data-entry677' in screen and b'id="signin"' not in screen, 'Reinício ausente '+name)
-    print('HTTPS Agentes, chave inicial, formulário e recuperação conferidos')
+    for path in ('/imagine-admin/','/admin'):
+        require(b'data-im-ui="admin-2612"' in request(name,path),'Tela administrativa divergente')
+    require(b'data-whatsapp="whatsapp-837-v019"' in request('comercial','/servicos/imagine-whatsapp/'),'Vitrine divergente')
+    print('HTTPS Agentes, Conta, Administração e Comercial OK',flush=True)
 
 
 def transition(active, target, installed, read, write, restart, health, check):
@@ -150,7 +174,7 @@ def release(action, ops, env_flag):
     x = ns['x']
     path = x.code
     require(path.is_file() and path.resolve() == path and path.stat().st_nlink == 1, 'Arquivo ativo inválido')
-    backup = ops / 'profissionais-v2.before'
+    backup = ops / 'profissionais-v3.before'
     with (x.D/'lock').open('a') as lock, (ops/'cliente52/qa/lock').open('a') as qa:
         for fd in (lock, qa):
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -159,11 +183,8 @@ def release(action, ops, env_flag):
         require(b'def centralAdminDev(' in base and b'def render25(' in base and b'R106' in base and b'def site81(path,nonce):' in base, 'Base Dev não reconhecida')
         require(all(marker in base for marker in (b'def restartEntry677(', b'def openPanel24(',
                 b'def deniedEntryDev(', b'professionalsPilot={}')), 'Base da Conta divergente')
-        prior = check_permissions(ops/'links24.before').read_bytes()
-        old_link = b"ORIGIN['comercial']"
-        require(prior.count(old_link) == 1 and base == prior.replace(old_link, b"ORIGINS56['comercial']"),
-                'Conta mudou após a correção dos painéis')
-        materialize(action in ('plan','apply'))
+        require(base==admin_base(ops),'A Conta mudou após a instalação do Admin')
+        materialize()
         updated = upgrade(base)
         require(active in (base,updated), 'A versão ativa foi alterada')
         installed = active == updated
@@ -221,6 +242,18 @@ with tempfile.TemporaryDirectory() as root:
     checked=lab_test('support',4,True)['support']
     assert checked['state']=='em análise' and checked['id']==ticket['id']
     assert lab_test('read',5)['support']==checked
+    for view in ('TEMPLATE25','agentView2612'):
+        assert 'function helpIA(' in g[view] and 'Acompanhar ajuda' in g[view]
+    assert 'imQueueGuide' in g['agentView2612'] and 'im-projects' in g['ADMIN79']
+    ref=ticket['id']
+    lab_test('askTopic',5,True,ref=ref)
+    lab_test('setTopic',6,ref=ref,topic='perfil')
+    lab_test('guide',7,True,ref=ref,topic='perfil',confirm=True)
+    lab_test('adjustGuide',8,ref=ref,topic='perfil',reason='teste')
+    lab_test('guide',9,True,ref=ref,topic='perfil',confirm=True)
+    result=lab_test('finishGuide',10,ref=ref,confirm=True)
+    assert result['support']['state']=='concluída' and not result['usage']
+    assert lab_test('read',11,True)['support']==result['support']
     assert (pathlib.Path(root)/'profissionais-lab-v1.sqlite').stat().st_mode&0o777==0o600
 """
         probe = subprocess.run(['runuser','-u','imagine-conta21','-g','www-data','-G','imagine-conta21',

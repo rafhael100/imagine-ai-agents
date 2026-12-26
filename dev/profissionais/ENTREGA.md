@@ -1,8 +1,40 @@
 # Profissionais digitais · laboratório Dev
 
-26/12/2026 · Referência de aplicação `fb75dbaadd83ffb5a1a137273dc8b4cd77da53fa`. O estado de instalação fica registrado na PR. Este documento registra o ensaio isolado e o procedimento de verificação.
+## Versão 3 · Ajuda de implantação · 26/12/2026
 
-## Atualização incremental de 26/12/2026
+Esta entrega continua a PR #496 a partir de `8409434140cd96798ca2638f30636c070c0961ff`. A referência inicial do laboratório foi `fb75dbaadd83ffb5a1a137273dc8b4cd77da53fa`. A publicação do código e a instalação na VPS são etapas distintas.
+
+### Resultado na VPS Dev
+
+A revisão `c823574da351328cdcd13c67fb2ce246a78ea7ad` foi instalada em 26/12/2026. Na primeira execução, o roteiro do Chromium não localizou o campo de assunto pela correspondência exata do rótulo. A revisão corrigiu o seletor e repetiu com sucesso os cinco percursos e os 26 testes de domínio. As ações de edição usaram perfis sintéticos em banco descartável.
+
+O arquivo ativo correspondeu ao candidato verificado. A cópia de segurança coincidiu com a versão anterior. O serviço retornou ativo, com as entradas integradas e o HTTPS verificados. Pelo Imagine Admin com segundo fator, o histórico anterior e a prévia de Respostas locais abriram em Controles. O pedido do laboratório permaneceu em análise. Na fila separada, o acompanhamento da empresa fictícia continuou aguardando responsável. Nenhuma orientação foi enviada e nenhuma solicitação existente foi editada.
+
+### Como avaliar a ajuda
+
+1. No ambiente descartável, simule um plano e abra **Profissionais · Dev → Configurações**. Escolha identidade e permissões, respostas locais, CRM fictício ou limite de consumo. Solicite ajuda e confira o protocolo.
+2. Na administração do mesmo laboratório, abra **Controles** e clique em **Atualizar**. Analise o pedido. Se o assunto estiver em dúvida, peça ao titular que o confirme. Revise o texto antes de enviá-lo ao painel.
+3. Como titular, atualize a tela, abra a área indicada na orientação e retorne por **Acompanhar ajuda**. Se precisar de ajuste, indique se faltou encontrar uma opção, se o teste teve outro resultado ou se o assunto mudou. Confira o retorno da equipe no mesmo protocolo.
+4. Só o titular pode confirmar a conclusão ou cancelar. Confira o histórico após uma recarga. Ao iniciar outro pedido, o painel guarda os cinco anteriores, com até 24 etapas por protocolo. Os pedidos da versão 2 continuam legíveis. A data de uma análise antiga sem registro é apresentada como anterior, sem estimativa.
+
+As orientações são opções fixas revisadas pela equipe no laboratório. A aprovação não ativa agentes. Não há mensagem externa, cobrança, uso de provedor ou escrita na fila de implantações dos clientes. Para conferir o painel autenticado existente, use apenas leitura e preserve os protocolos em aberto.
+
+### Testes e instalação controlada
+
+Em `dev/profissionais`, execute `python3 -B -m unittest`, `node --check painel.js`, `node consumo.test.cjs` e `node implantacoes.test.cjs`. Os testes adicionais de acesso e da Conta usam a referência privada de homologação em `AIA_REFERENCE`. Na rodada local completa passaram 41 testes Python, os quatro cenários de consumo e as verificações dos dois perfis em sete situações de ajuda. A atualização dos três componentes gerou o mesmo conteúdo que uma montagem limpa sobre a referência de teste. A montagem administrativa conservou a fila e os scripts passaram na análise de sintaxe.
+
+Em uma pasta de testes privada do Dev, confira o SHA-256 de `preparar.py` contra a revisão publicada. Sem privilégios, execute `python3 -IB preparar.py COMMIT` com o identificador completo. É preciso ter Node, Playwright Core, Chromium da Sparticuz, bibliotecas e fontes locais já preparados. O script baixa os arquivos do commit, verifica os resumos e executa testes com dados fictícios. Em `navegador.cjs`, dois perfis usam o mesmo SQLite em memória e páginas interceptadas em 1440, 1024, 768, 390 e 320 px. Esse ensaio não comprova login ou segundo fator.
+
+Para instalar, use uma pasta de operação exclusiva de root. Copie `instalar.py` e os sete arquivos de seu manifesto, com acesso restrito. Verifique o SHA-256 do instalador antes de executar `python3 -IB instalar.py` com cada ação. Interrompa se houver divergência.
+
+- `plan` confere a base já atualizada do Admin e da vitrine, testa as entradas HTTPS e simula o ciclo completo no adaptador da Conta com banco temporário.
+- `apply` repete as verificações, preserva a cópia `profissionais-v3.before`, atualiza o código e reinicia somente a Conta Dev. As sessões podem expirar. Em falha, tenta restaurar a cópia e validar o retorno.
+- `verify` confere a versão ativa e as entradas. Confira também os controles na sessão administrativa da Imagine Conta.
+- `back` restaura apenas o código anterior se a base corresponder. O banco do laboratório fica preservado. A interface anterior não reconhece todas as novas etapas. Evite movimentar protocolos da versão 3 até restabelecê-la.
+
+## Histórico das versões anteriores
+
+### Atualização incremental de 26/12/2026 · versão 2
 
 A revisão `18c4d205e562bd1383ecbb0a86bd9562b8007508` fixa o código e os testes baixados pelo instalador desta atualização. A referência acima identifica a primeira instalação. O instalador atual exige essa versão do piloto com as correções de entrada e dos painéis já aplicadas. Ele confere os dois componentes incorporados e o estado da Conta contra o backup da etapa anterior, sem reescrever outras partes do serviço. O backup desta etapa é `profissionais-v2.before`. O instalador interrompe a atualização se a base divergir.
 
@@ -37,7 +69,7 @@ Em **Memória**, registre uma pergunta estável e a fonte, selecione os agentes 
 - `node --check painel.js` e `python3 -B test_painel.py` com a mesma referência privada, Chromium e Playwright. A variável AIA_EVIDENCE aponta para um diretório vazio de evidências locais. Oito percursos aprovados em 1440, 768, 390 e 320 px. O teste do cliente realiza o ciclo até a pausa e a recarga. A verificação administrativa abre os controles. A largura e a posição do menu são verificadas após as ações.
 - O servidor de teste é interceptado pelo navegador local e despachado para a cópia privada da Conta. Isso não valida o 2FA individual, o túnel da VPS ou um pagamento.
 
-## Operação e reversão
+## Operação e reversão das versões anteriores
 
 Em 26/12/2026, a verificação na VPS Dev confirmou a versão calculada sobre a base anterior, os 13 testes de domínio e o retorno das entradas HTTPS após a instalação. O navegador externo chegou ao formulário da Conta para Agentes. A [evidência na PR #496](https://github.com/rafhael100/imagine-ai-agents/pull/496#issuecomment-8094443155) identifica as revisões instaladas. Os testes adicionais do adaptador são locais e não alteram o código em execução.
 

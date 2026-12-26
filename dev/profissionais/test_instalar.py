@@ -35,41 +35,45 @@ class Install(unittest.TestCase):
             self.assertEqual(expected,gate.digest((root/name).read_bytes()))
 
     def test_stop_before_build(self):
-        with tempfile.TemporaryDirectory() as folder,patch.object(gate,'HERE',Path(folder)),patch.object(gate.subprocess,'check_output',return_value=b'corrupt'):
-            with self.assertRaisesRegex(RuntimeError,'divergente'):gate.materialize(True)
-            self.assertFalse(list(Path(folder).iterdir()))
+        with tempfile.TemporaryDirectory() as folder,patch.object(gate,'HERE',Path(folder)),patch.object(gate,'check_permissions',lambda x:x):
+            first=next(iter(gate.SUMS))
+            (Path(folder)/first).write_bytes(b'corrupt')
+            with self.assertRaisesRegex(RuntimeError,'Revisar'):gate.materialize()
 
 
 class Upgrade(unittest.TestCase):
     def setUp(self):
-        self.old_panel = (gate.HERE/'painel.js').read_text().replace('(s.budget??0)/100', '(s.budget||2500)/100')
-        self.new_engine = (gate.HERE/'profissionais.py').read_text()
-        a = self.new_engine.index('    # Somente a fila dos agentes')
-        b = self.new_engine.index("    return 'Aprovada para uso local", a)
-        self.old_engine = self.new_engine[:a] + self.new_engine[b:]
+        self.engine='class Old: pass'
+        self.panel='// painel antigo'
+        self.style='/* estilo antigo */'
+        parts={'painel.js':('// painel',len(self.panel),gate.digest(self.panel.encode())),
+               'painel.css':('/* estilo',len(self.style),gate.digest(self.style.encode()))}
+        for key,value in [('PARTS',parts),('V2_ENGINE',gate.digest(self.engine.encode()))]:
+            mock=patch.object(gate,key,value)
+            mock.start()
+            self.addCleanup(mock.stop)
 
-    def fixture(self, panel, engine):
-        text = ("# Conta com correções posteriores à V1\n"
-                "def openPanel24(): pass\nTEMPLATE25="+repr('á\n'+panel)+".replace('abc','def')\n"
+    def fixture(self, panel, style, engine):
+        text = ("# Conta com outras alterações\ndef openPanel24(): pass\nTEMPLATE25="+
+                repr('á\n'+style+'\n'+panel)+"".join(".replace('a','abc')" for _ in range(2))+"\n"
                 "professionalsPilot={}\nexec("+repr(engine)+",professionalsPilot)\n"
                 "def dispatch40(db,scope,staff,raw,b,role,user): pass\n"
                 "def deniedEntryDev(host,path): pass\n")
         return text.encode()
 
     def test_preserves_other_changes(self):
-        raw = self.fixture(self.old_panel,self.old_engine)
-        new = gate.upgrade(raw)
-        self.assertEqual(new,self.fixture((gate.HERE/'painel.js').read_text(), self.new_engine))
-        with self.assertRaises(RuntimeError):
-            gate.upgrade(new)
+        raw=self.fixture(self.panel,self.style,self.engine)
+        new=gate.upgrade(raw)
+        self.assertEqual(new,self.fixture(*[(gate.HERE/name).read_text() for name in
+                        ('painel.js','painel.css','profissionais.py')]))
+        with self.assertRaises(RuntimeError):gate.upgrade(new)
 
     def test_refuses_drift(self):
-        for panel,engine in [(self.old_panel,self.old_engine+'#'),(self.old_panel.replace('Profissionais','Teste'),self.old_engine)]:
-            with self.assertRaises(RuntimeError):
-                gate.upgrade(self.fixture(panel,engine))
+        for p,c,e in [(self.panel,self.style,self.engine+'#'),(self.panel[:-1]+'X',self.style,self.engine),
+                      (self.panel,self.style[:-1]+'X',self.engine),(self.panel*2,self.style,self.engine)]:
+            with self.assertRaises(RuntimeError):gate.upgrade(self.fixture(p,c,e))
 
     def test_no_partial_change(self):
-        raw = self.fixture(self.old_panel,self.old_engine)
-        for candidate in [raw+raw, raw+b'\n# (s.budget||2500)/100\n', raw.replace(b'professionalsPilot={}',b'')]:
-            with self.assertRaises(RuntimeError):
-                gate.upgrade(candidate)
+        raw=self.fixture(self.panel,self.style,self.engine)
+        for candidate in [raw+raw,raw.replace(b'TEMPLATE25=',b'PAGE='),raw.replace(b'professionalsPilot={}',b'')]:
+            with self.assertRaises(RuntimeError):gate.upgrade(candidate)

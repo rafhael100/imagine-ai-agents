@@ -43,3 +43,111 @@ class Implantacoes(Fixture):
         retry = request(*args)
         self.assertEqual(first['lab'],retry['lab'])
         self.assertEqual(len([evt for evt in retry['lab']['events'] if evt['op']=='support']),1)
+
+
+class AjudaGuiada(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.buy()
+        self.case=self.send('help',topic='memoria')['support']
+        self.ref=self.case['id']
+
+    def begin(self):
+        return self.send('support',True,ref=self.ref)
+
+    def guide(self,topic='memoria'):
+        return self.send('guide',True,ref=self.ref,topic=topic,confirm=True)
+
+    def test_ciclo_ajuste_confirmacao(self):
+        self.agent()
+        self.begin()
+        self.send('askTopic',True,ref=self.ref)
+        self.send('setTopic',ref=self.ref,topic='perfil')
+        self.guide('perfil')
+        original=self.send('read')['support']['timeline'][-1]
+        self.assertIn('Meus agentes',original['guide'])
+        self.send('adjustGuide',ref=self.ref,reason='teste',topic='perfil')
+        expected=self.send('read',True)['readyGuides']['perfil']
+        self.assertNotEqual(original['guide'],expected)
+        result=self.guide('perfil')['support']
+        self.assertEqual(result['timeline'][-1]['guide'],expected)
+        self.assertEqual(result['timeline'][-3],original)
+        self.assertNotIn('readyGuides',self.send('read'))
+        self.send('finishGuide',ref=self.ref,confirm=True)
+        self.assertEqual(self.send('read',True)['support']['state'],'concluída')
+        self.assertEqual(self.send('read')['order']['status'],'paid')
+        self.assertFalse(self.state['usage'])
+        self.assertEqual(self.state['metrics']['complex'],0)
+        self.assertRaises(Denied,self.send,'adjustGuide',ref=self.ref,reason='teste',topic='perfil')
+        new=self.send('help',topic='limite')
+        self.assertNotEqual(new['support']['id'],self.ref)
+        self.assertEqual(new['closedHelp'][-1]['id'],self.ref)
+        self.assertRaises(Denied,self.begin)
+
+    def test_dados_anteriores_sem_migrar_no_acesso(self):
+        import json
+        doc=json.loads(self.db.execute('select doc from lab_v1').fetchone()[0])
+        old=dict(id=self.ref,state='em análise',at=self.now)
+        doc['support']=old
+        with self.db:self.db.execute('update lab_v1 set doc=?',(json.dumps(doc),))
+        self.assertEqual(self.send('read',True)['support'],old)
+        self.assertEqual(json.loads(self.db.execute('select doc from lab_v1').fetchone()[0])['support'],old)
+        r=self.guide('crm')['support']
+        self.assertEqual(r['id'],self.ref)
+        self.assertIsNone(r['timeline'][1]['at'])
+        self.assertEqual(r['timeline'][-1]['guide'][1],'Integrações')
+        self.assertEqual(self.send('read')['support'],r)
+
+    def test_estado_identidade_e_papel(self):
+        self.assertRaises(Denied,self.guide)
+        self.assertRaises(Denied,self.send,'cancelHelp',True,ref=self.ref,confirm=True)
+        self.assertRaises(Denied,self.send,'support',True,ref='outro')
+        self.begin()
+        for args in [dict(topic='crm',confirm=True),dict(topic='memoria',confirm=1),
+                     dict(topic='memoria',confirm=True,note='privado'),dict(topic=['memoria'],confirm=True)]:
+            self.assertRaises(Denied,self.send,'guide',True,ref=self.ref,**args)
+        self.assertRaises(Denied,self.send,'guide',ref=self.ref,topic='memoria',confirm=True)
+        self.assertRaises(Denied,self.send,'finishGuide',ref=self.ref,confirm=True)
+        self.guide()
+        self.assertRaises(Denied,self.send,'finishGuide',True,ref=self.ref,confirm=True)
+        self.assertRaises(Denied,self.send,'finishGuide',ref=self.ref,confirm=False)
+        self.assertRaises(Denied,self.send,'adjustGuide',ref=self.ref,reason='tema',topic='memoria')
+        self.assertRaises(Denied,self.send,'adjustGuide',ref=self.ref,reason='teste',topic='limite')
+        self.send('adjustGuide',ref=self.ref,reason='tema',topic='limite')
+        self.guide('limite')
+        self.assertEqual(self.send('read')['support']['timeline'][-1]['guide'][1],'Consumo')
+        self.assertNotIn('privado',str(self.state))
+
+    def test_repeticao_versao_e_pausa(self):
+        previous=self.state['v']
+        v=self.begin()['v']
+        args=(self.db,self.scope,True,'guide',dict(ref=self.ref,topic='memoria',confirm=True))
+        self.assertRaises(Denied,request,*args,previous,'a'*32,self.now)
+        original=request(*args,v,'a'*32,self.now)
+        self.assertEqual(original['lab'],request(*args,v,'a'*32,self.now)['lab'])
+        self.assertEqual(sum(e['op']=='guide' for e in original['lab']['support']['timeline']),1)
+        self.assertRaises(Denied,request,self.db,('empresa-b','titular'),True,'guide',args[-1],0,'a'*32,self.now)
+        self.send('read')
+        self.send('stop',True,value=True)
+        self.assertRaises(Denied,self.send,'finishGuide',ref=self.ref,confirm=True)
+        self.assertEqual(self.send('read')['support'],original['lab']['support'])
+        self.send('stop',True,value=False)
+        self.send('finishGuide',ref=self.ref,confirm=True)
+
+    def test_limites_cancelamento_e_reinicio(self):
+        for i in range(7):
+            case=self.state['support']
+            self.send('cancelHelp',ref=case['id'],confirm=True)
+            self.assertRaises(Denied,self.send,'help',topic='livre')
+            self.assertRaises(Denied,self.send,'help',topic='crm',note='dados')
+            self.send('help',topic='crm')
+        self.assertEqual(len(self.state['closedHelp']),5)
+        self.assertTrue(all(c['state']=='cancelada' for c in self.state['closedHelp']))
+        self.assertNotIn(self.ref,str(self.state['closedHelp']))
+        self.ref=self.state['support']['id']
+        self.begin()
+        for i in range(15):
+            self.send('askTopic',True,ref=self.ref)
+            self.send('setTopic',ref=self.ref,topic='crm')
+        self.assertEqual(len(self.state['support']['timeline']),24)
+        self.assertEqual(self.state['support']['at'],self.now)
