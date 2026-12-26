@@ -195,6 +195,7 @@ def view(s,staff,now):
         data.update(agents=[{'role':a['role'],'state':a['state'],'revision':a['revision']} for a in s['agents'].values()])
     else:
         data.update({k:s[k] for k in ('agents','order','faq','suggestions','cases','tasks','provider')})
+        data['last']=s.get('last')
     return data
 
 
@@ -390,3 +391,118 @@ def operate(s,op,d,now,scope,db):
     c['state']='unknown' if mode=='lost' else 'failed'
     s['metrics']['blocked']+=1
     return 'Resultado incerto. Consulte o protocolo sem reenviar.' if mode=='lost' else 'Falha antes da atualização. Sem encaminhamento.'
+
+
+CURRENT=re.compile(r'\b(?:precos?|valor(?:es)?|custa|custam|custos?|estoque|saldo|pagamento|contrato|agenda|agendar|disponivel|disponibilidade|desconto|prazo|pedido|fatura|garantia|pix|senha|cancelar|pagamento|promocao|hoje|aluguel|quanto|financeiro|parcelas?|renda|situacao|status|orcamento|cpf|rg|saude|diagnostico|cartao|vagas?|reservar|reembolso|telefone|endereco|cadastro|entrega)\b')
+
+
+def static_only(q):
+    return not (CURRENT.search(norm(q)) or re.search(r'\d|\$|%|https?://',q,re.I))
+
+
+def meter(s,agent,now):
+    need(s['enabled'],'Sem conexão fictícia. Use a memória aprovada ou renove o simulador.')
+    month=dt.datetime.fromtimestamp(now,MONTH).strftime('%Y-%m')
+    item=s['usage'].setdefault(month,dict(spent=0,count=0,byAgent={},reserved=0,alerts=[]))
+    # Centavos de dólar inteiramente fictícios, apenas para a validação do teto.
+    estimate=5
+    if item['spent']+item['reserved']+estimate>s['budget']:
+        s['metrics']['blocked']+=1
+        if 100 not in item['alerts']:item['alerts'].append(100)
+        return 'Geração pausada. O custo estimado excede o saldo de teste. Use uma resposta local.'
+    item['reserved']+=estimate
+    # No external I/O. Debit is settled atomically inside the test transaction.
+    item['spent']+=estimate
+    item['reserved']-=estimate
+    item['count']+=1
+    item['byAgent'][agent]=item['byAgent'].get(agent,0)+estimate
+    for edge in [s['threshold'],90,100]:
+        if item['spent']*100>=s['budget']*edge and edge not in item['alerts']:item['alerts'].append(edge)
+    s['metrics']['complex']+=1
+    return 'Geração simulada · US$ 0,05 de teste. Sugestão para revisão humana. Nenhuma consulta externa.'
+
+
+def knowledge(s,op,d,now):
+    if op=='score':
+        old=s.get('last')
+        need(old and old['key']==d['ref'] and d['value'] in ('good','bad'))
+        s['metrics'][d['value']]+=1
+        del s['last']
+        return 'Avaliação registrada.'
+    if op=='dismiss':
+        need(d['ref'] in s['suggestions'])
+        del s['suggestions'][d['ref']]
+        return 'Sugestão descartada.'
+    if op=='ask':
+        a=profile(s,d['agent'],'faq')
+        q=text(d['question'],240)
+        name=norm(q)
+        need(name and d['mode'] in ('local','simulate'))
+        s.pop('last',None)
+        if not static_only(q):
+            s['metrics']['blocked']+=1
+            return 'Consulte a fonte oficial atual ou um responsável. A memória não confirma esse assunto.'
+        hits=[(k,x) for k,x in s['faq'].items() if x['state']=='published' and x['until']>now
+              and a['id'] in x['agents'] and name in x['variants']]
+        if len(hits)==1:
+            k,entry=hits[0]
+            s['metrics']['local']+=1
+            s['last']={'key':uid(),'id':k,'v':entry['v']}
+            return f"Local · {entry['answer']} · {entry['source']} · v{entry['v']} · 0 chamadas"
+        if hits:
+            s['metrics']['blocked']+=1
+            return 'Há fontes conflitantes. Revise as respostas antes de reutilizar.'
+        k=sig([name,a['id']])[:24]
+        if k not in s['suggestions'] and len(s['suggestions'])<80:
+            s['suggestions'][k]=dict(q=q,count=0,agent=a['id'],until=now+86400)
+        if k in s['suggestions']:s['suggestions'][k]['count']+=1
+        if d['mode']=='simulate':return meter(s,a['id'],now)
+        return 'Sem resposta publicada para este agente. Revise a sugestão ou solicite uma simulação.'
+    ref=d.get('ref')
+    item=s['faq'].get(ref)
+    if op=='source':
+        need((not ref and len(s['faq'])<40) or (item and item['v']==d['v']))
+        q=text(d['question'],240)
+        response=text(d['answer'],1500)
+        roles=d['agents']
+        need(type(roles) is list and 0<len(roles)<=len(s['agents']))
+        for aid in roles:profile(s,aid,'faq')
+        variants=[q]+[text(a,240) for a in d.get('alternatives','').splitlines() if a.strip()]
+        need(len(variants)<=6 and all(norm(x) and static_only(x) for x in variants+[response]),
+             'Use uma resposta estável. Para informações variáveis, consulte o sistema responsável.')
+        before=(item or {}).get('history',[])
+        if item and item['state']=='published':
+            before=(before+[{k:v for k,v in item.items() if k!='history'}])[-4:]
+        if d.get('suggestion'):
+            suggestion=s['suggestions'][d['suggestion']]
+            need(suggestion['agent'] in roles)
+            del s['suggestions'][d['suggestion']]
+        ref=ref or uid()
+        s['faq'][ref]=dict(q=q,answer=response,variants=sorted(set(map(norm,variants))),
+                source=text(d['source']),agents=sorted(set(roles)),state='draft',v=1+(item or {}).get('v',0),
+                history=before,until=now+number(d['days'],1,90)*86400)
+        s.pop('last',None)
+        return 'Rascunho salvo. Revise a fonte, as variantes e os agentes autorizados.'
+    need(item and item['v']==d['v'] and d['confirm'] is True)
+    s.pop('last',None)
+    if op=='erase':
+        del s['faq'][ref]
+        s['suggestions']={k:r for k,r in s['suggestions'].items() if norm(r['q']) not in item['variants']}
+        return 'Fonte e versões excluídas do laboratório.'
+    if op=='suspend':
+        need(item['state']=='published')
+        item['state']='paused'
+        return 'Resposta suspensa.'
+    if op=='restore':
+        need(item['history'])
+        prev=item['history'].pop()
+        prev.update(state='draft',v=item['v']+1,history=item['history'])
+        s['faq'][ref]=prev
+        return 'Versão anterior recuperada para nova revisão.'
+    need(op=='publish' and item['state'] in ('draft','paused') and item['until']>now)
+    for aid in item['agents']:profile(s,aid,'faq')
+    for key,r in s['faq'].items():
+        if key!=ref and r['state']=='published' and r['until']>now and set(r['agents'])&set(item['agents']):
+            need(not set(item['variants'])&set(r['variants']),'Já existe resposta vigente para uma destas perguntas.')
+    item.update(state='published',approved=now)
+    return 'Aprovada para uso local pelos agentes escolhidos.'

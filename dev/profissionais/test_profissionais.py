@@ -105,3 +105,53 @@ class Sales(Fixture):
         self.assertRaises(Denied,self.send,'confirm',ref=self.ref,digest=c['digest'],confirm=True,mode='ok')
         self.now+=86400
         self.assertFalse(self.send('read')['cases'])
+
+
+class Memory(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.buy()
+        self.a=self.agent()
+        self.q='Como funciona a visita?'
+        self.doc=dict(question=self.q,answer='A visita é acompanhada.',source='Guia interno',days=1,
+                      agents=[self.a],alternatives='Como ocorre a visita')
+    def ask(self,q,mode='local'):
+        self.send('ask',agent=self.a,question=q,mode=mode)
+        return self.message
+    def test_review(self):
+        for i in range(2):self.ask(self.q)
+        k=list(self.state['suggestions'])[0]
+        self.assertEqual(self.state['suggestions'][k]['count'],2)
+        self.send('source',**self.doc,suggestion=k)
+        ref=list(self.state['faq'])[0]
+        self.assertNotIn('Local ·',self.ask(self.q))
+        self.send('publish',ref=ref,v=1,confirm=True)
+        self.assertIn('0 chamadas',self.ask('COMO OCORRE A VISITA?','simulate'))
+        self.assertFalse(self.state['usage'])
+        self.send('score',ref=self.state['last']['key'],value='good')
+        self.assertIn('oficial',self.ask('Qual o preço?','simulate'))
+        self.assertRaises(Denied,self.send,'source',**dict(self.doc,answer='Hoje custa R$ 80'))
+        other=self.agent('atender')
+        self.send('ask',agent=other,question=self.q,mode='local')
+        self.assertNotIn('Local ·',self.message)
+        self.send('source',**dict(self.doc,answer='Consulte a equipe.'),ref=ref,v=1)
+        self.assertNotIn('Local ·',self.ask(self.q))
+        self.send('restore',ref=ref,v=2,confirm=True)
+        self.send('publish',ref=ref,v=3,confirm=True)
+        self.assertIn('acompanhada',self.ask(self.q))
+        self.send('suspend',ref=ref,v=3,confirm=True)
+        self.assertNotIn('Local ·',self.ask(self.q))
+        self.send('erase',ref=ref,v=3,confirm=True)
+        self.assertFalse(self.state['faq'])
+    def test_budget(self):
+        self.send('budget',cents=5,threshold=80)
+        self.send('rotate')
+        self.assertIn('simulada',self.ask(self.q,'simulate'))
+        self.assertIn('pausada',self.ask(self.q,'simulate'))
+        self.assertEqual(self.state['usage'][self.state['month']]['spent'],5)
+        self.send('revoke')
+        self.assertRaises(Denied,self.ask,self.q,'simulate')
+        self.now+=32*86400
+        self.send('rotate')
+        self.assertIn('simulada',self.ask(self.q,'simulate'))
+        self.assertNotIn('token',str(self.state['events']))
