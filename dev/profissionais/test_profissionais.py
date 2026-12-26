@@ -155,3 +155,35 @@ class Memory(Fixture):
         self.send('rotate')
         self.assertIn('simulada',self.ask(self.q,'simulate'))
         self.assertNotIn('token',str(self.state['events']))
+
+
+class Resilience(Fixture):
+    def test_concurrent(self):
+        with tempfile.TemporaryDirectory() as temp:
+            def write(_):
+                db=sqlite3.connect(temp+'/fixture')
+                try:
+                    return request(db,self.scope,False,'order',dict(plan='individual',extras=0),0,'c'*32)['lab']['order']['id']
+                finally:db.close()
+            with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+                self.assertEqual(len(set(pool.map(write,range(8)))),1)
+    def test_handoff(self):
+        self.buy()
+        a=self.agent('atender')
+        b=self.agent('sdr')
+        args=dict(agent=b,origin=a,ref='DEMO-8',consent=True)
+        self.assertRaises(Denied,self.send,'new',**args,transfer=False)
+        self.send('new',**args,transfer=True)
+        self.assertEqual(len(self.state['tasks']),1)
+        self.send('connector',True,value=False)
+        self.assertRaises(Denied,self.send,'answer',ref='DEMO-8',values=dict(area='Centro'))
+    def test_stale(self):
+        self.buy()
+        a=self.agent()
+        self.send('new',agent=a,ref='DEMO-5',consent=True)
+        self.send('pause',id=a,revision=1)
+        self.assertRaises(Denied,self.send,'answer',ref='DEMO-5',values=dict(area='Centro'))
+    def test_fake_secrets(self):
+        from profissionais import text
+        for example in ['senha=nao-usar','x@example.test','sk-'+'x'*14]:
+            self.assertRaises(Denied,text,example)

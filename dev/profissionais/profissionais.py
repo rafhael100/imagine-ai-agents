@@ -87,8 +87,8 @@ def quote(plan,extras):
 def start():
     return dict(v=0,order=None,agents={},control={'stop':False,'disabled':[],'connector':True},
                 usage={},budget=0,provider=0,enabled=False,threshold=80,faq={},suggestions={},
-                crm={},cases={},tasks=[],support=None,metrics=dict(local=0,blocked=0,complex=0,
-                proposed=0,confirmed=0,human=0,good=0,bad=0),events=[],pending={},config=[])
+                cases={},tasks=[],support=None,metrics=dict(local=0,blocked=0,complex=0,
+                proposed=0,confirmed=0,human=0,good=0,bad=0),events=[],pending={})
 
 
 def template(role):
@@ -235,7 +235,7 @@ def request(db,scope,staff,op,d,revision,request_id,now=None):
                 s['pending'][request_id]=event
                 if len(s['pending'])>200:del s['pending'][next(iter(s['pending']))]
                 s['events']=(s['events']+[dict(at=now,op=op,version=s['v'],who='Imagine' if staff else 'Titular',
-                    ref=request_id[:8])])[-300:]
+                    ref=request_id[:8],result=(s['cases'].get(d.get('ref'),{}).get('state','') if type(d.get('ref')) is str else ''))])[-300:]
         if changed:
             doc=json.dumps(s,ensure_ascii=False)
             need(len(doc.encode())<3000000,'Capacidade do laboratório atingida.')
@@ -322,6 +322,7 @@ def qualify(s,c,agent,values,now):
              **{'next':'Validar opções com o corretor' if results else 'Pedir ao corretor uma busca personalizada'})
     c['digest']=sig([c['ref'],c['facts'],c['next'],agent['version'],agent['revision'],c['until']])
     s['metrics']['proposed']+=1
+    c['fit']='Possível correspondência' if results else 'Revisão do corretor'
     return 'Revise a qualificação antes de atualizar o CRM de teste.'
 
 
@@ -349,10 +350,15 @@ def operate(s,op,d,now,scope,db):
         need(not current and len(s['cases'])<50)
         s['cases'][ref]=dict(ref=ref,agent=a['id'],revision=a['revision'],expires=now+86400,
             state='interview',question=PROMPTS[0],facts={},assignee=a['id'],version=a['revision'])
+        if d.get('origin'):
+            origin=profile(s,d['origin'],'contexto')
+            need(origin['role']=='atender' and 'contexto' in a['tools'] and d.get('transfer') is True,
+                 'Confirme a transferência de Atendimento ao SDR.')
+            s['tasks'].append(dict(case=ref,target=a['id'],at=now,task='Atendimento → SDR · qualificar oportunidade'))
         return f"{a['name']} · "+PROMPTS[0]
     c=s['cases'][ref]
     if op=='human':
-        need(c['assignee']!='human')
+        need(c['assignee']!='human' and c['state']!='unknown','Consulte o protocolo de entrega antes de transferir.')
         c['assignee']='human'
         if c['state']!='confirmed':c['state']='cancelled'
         s['metrics']['human']+=1
@@ -408,7 +414,7 @@ def meter(s,agent,now):
     estimate=5
     if item['spent']+item['reserved']+estimate>s['budget']:
         s['metrics']['blocked']+=1
-        if 100 not in item['alerts']:item['alerts'].append(100)
+        if item['spent']>=s['budget'] and 100 not in item['alerts']:item['alerts'].append(100)
         return 'Geração pausada. O custo estimado excede o saldo de teste. Use uma resposta local.'
     item['reserved']+=estimate
     # No external I/O. Debit is settled atomically inside the test transaction.
@@ -471,7 +477,7 @@ def knowledge(s,op,d,now):
         need(len(variants)<=6 and all(norm(x) and static_only(x) for x in variants+[response]),
              'Use uma resposta estável. Para informações variáveis, consulte o sistema responsável.')
         before=(item or {}).get('history',[])
-        if item and item['state']=='published':
+        if item and item['state'] in ('published','paused'):
             before=(before+[{k:v for k,v in item.items() if k!='history'}])[-4:]
         if d.get('suggestion'):
             suggestion=s['suggestions'][d['suggestion']]
