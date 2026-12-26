@@ -2,7 +2,7 @@
 
 ## 26/12/2026 · Profissionais digitais em laboratório
 
-Desenvolvimento e instalação autorizados somente para o titular de teste no Dev. [Auditoria](dev/profissionais/AUDITORIA.md) e [percurso, testes, reversão e pendências](dev/profissionais/ENTREGA.md). Domínio persistente e integração ao painel da Conta testados isoladamente. Provedor, pagamento e CRM externo fictícios. Nenhum novo preço contratual, consumo pago, permissão externa ou liberação de produção. Consultar a PR para o estado da instalação.
+Laboratório instalado e verificado na [Conta Dev](https://agents-dev.imaginecomunica.com.br/cliente), restrito ao titular de teste. O [registro da instalação na PR #496](https://github.com/rafhael100/imagine-ai-agents/pull/496#issuecomment-8094443155) documenta o backup, a conferência de integridade e o retorno do serviço. Veja a [auditoria](dev/profissionais/AUDITORIA.md) e o [roteiro de teste e reversão](dev/profissionais/ENTREGA.md). A suíte local soma 27 testes, incluindo a confirmação única após perda de resposta, a pausa durante a aprovação e a consulta local após revogação simulada. O login externo chegou à Imagine Conta. O percurso completo com o segundo fator do titular continua em validação. Provedor, pagamento e CRM externo fictícios. Nenhum novo preço contratual, consumo pago, permissão externa ou liberação de produção.
 
 ## Atualização documental — 23/12/2026
 
