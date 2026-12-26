@@ -4,7 +4,7 @@
 
 Depois da análise, a equipe pode confirmar o assunto e revisar a orientação antes de apresentá-la no painel. O titular pode testar a orientação, pedir ajuste, concluir ou cancelar a ajuda. O histórico identifica quem deve agir a seguir. Os pedidos antigos mantêm seus protocolos.
 
-A mudança fica restrita ao laboratório do titular de teste na Imagine Conta. A fila administrativa de implantações reais continua separada. As verificações locais de domínio, isolamento, adaptador, componentes e atualização passaram. A instalação na VPS e o teste autenticado desta revisão ainda precisam de confirmação. Consulte o [roteiro da versão 3](dev/profissionais/ENTREGA.md).
+A versão 3 foi instalada e verificada na VPS Dev pela [PR #497](https://github.com/rafhael100/imagine-ai-agents/pull/497). A mudança fica restrita ao laboratório do titular de teste na Imagine Conta. A fila administrativa de implantações dos clientes continua separada. O teste com a sessão autenticada confirmou o histórico, a prévia de orientação e a abertura da fila sem alterar o pedido anterior. Consulte o [roteiro da versão 3](dev/profissionais/ENTREGA.md).
 
 ## 26/12/2026 · Orçamento e revisão de respostas no piloto
 

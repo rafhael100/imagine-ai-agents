@@ -4,6 +4,12 @@
 
 Esta entrega continua a PR #496 a partir de `8409434140cd96798ca2638f30636c070c0961ff`. A referência inicial do laboratório foi `fb75dbaadd83ffb5a1a137273dc8b4cd77da53fa`. A publicação do código e a instalação na VPS são etapas distintas.
 
+### Resultado na VPS Dev
+
+A revisão `c823574da351328cdcd13c67fb2ce246a78ea7ad` foi instalada em 26/12/2026. Na primeira execução, o roteiro do Chromium não localizou o campo de assunto pela correspondência exata do rótulo. A revisão corrigiu o seletor e repetiu com sucesso os cinco percursos e os 26 testes de domínio. As ações de edição usaram perfis sintéticos em banco descartável.
+
+O arquivo ativo correspondeu ao candidato verificado. A cópia de segurança coincidiu com a versão anterior. O serviço retornou ativo, com as entradas integradas e o HTTPS verificados. Pelo Imagine Admin com segundo fator, o histórico anterior e a prévia de Respostas locais abriram em Controles. O pedido do laboratório permaneceu em análise. Na fila separada, o acompanhamento da empresa fictícia continuou aguardando responsável. Nenhuma orientação foi enviada e nenhuma solicitação existente foi editada.
+
 ### Como avaliar a ajuda
 
 1. No ambiente descartável, simule um plano e abra **Profissionais · Dev → Configurações**. Escolha identidade e permissões, respostas locais, CRM fictício ou limite de consumo. Solicite ajuda e confira o protocolo.
